@@ -1,0 +1,7 @@
+/target
+/tools
+/Hatak.app
+.DS_Store
+/build.log
+/gen/schemas
+/Hatak-source.zip

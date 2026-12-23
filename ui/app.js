@@ -1,0 +1,182 @@
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
+const $ = id => document.getElementById(id);
+let jobs = [], view = 'all', conf = null, pending = null, ticket = 0;
+
+const size = n => {
+  if (n == null) return '';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0;
+  while (n >= 1000 && i < 4) { n /= 1000; i++; }
+  return `${i && n < 100 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
+};
+const time = s => s == null ? '' : s < 60 ? `${s}s left` : s < 3600 ? `${Math.ceil(s / 60)} min left` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const busy = j => j.status !== 'done';
+const tests = { all: () => true, active: busy, done: j => !busy(j), video: j => j.kind === 'video', file: j => j.kind === 'file' };
+const blanks = {
+  all: ['Nothing here yet', 'Paste a link above. Hatak works out whether it is a video or a file.'],
+  active: ['Nothing in progress', 'New downloads show up here while they run.'],
+  done: ['No finished downloads', 'Files stay on your Mac even if you clear them from this list.'],
+  video: ['No videos yet', 'Paste the address of a page that has a video on it.'],
+  file: ['No files yet', 'Paste a direct link to a file, or send one from Chrome.'],
+};
+
+function info(j) {
+  const got = j.total ? `${size(j.done)} of ${size(j.total)}` : j.done ? size(j.done) : '';
+  const parts = {
+    queued: ['Waiting'],
+    running: [j.note, got, j.speed > 1 ? `${size(j.speed)}/s` : '', time(j.eta)],
+    paused: ['Paused', got, j.note],
+    done: [size(j.total), j.note],
+    error: [j.note || 'Something went wrong'],
+  }[j.status];
+  return parts.filter(Boolean).join('  ·  ');
+}
+
+const rows = new Map();
+function row(j) {
+  let r = rows.get(j.id);
+  if (!r) {
+    const li = el('li');
+    r = { li, name: el('div', 'name'), info: el('div', 'info'), acts: el('div', 'acts'), bar: el('div', 'bar'), status: '' };
+    li.append(r.name, r.acts, r.info, r.bar);
+    rows.set(j.id, r);
+  }
+  if (r.name.textContent !== j.title) { r.name.textContent = j.title; r.name.title = j.url; }
+  const t = info(j); if (r.info.textContent !== t) r.info.textContent = t;
+  r.info.classList.toggle('bad', j.status === 'error');
+  if (r.status !== j.status) {
+    r.status = j.status; r.li.className = j.status;
+    const b = (label, fn) => { const x = el('button', '', label); x.setAttribute('aria-label', `${label} ${j.title}`); x.onclick = () => fn().then(refresh, say); return x; };
+    const act = what => () => invoke('act', { id: j.id, what });
+    const list = j.status === 'done' ? [b('Open', () => invoke('show', { id: j.id, open: true })), b('Show in Finder', () => invoke('show', { id: j.id, open: false }))]
+      : j.status === 'running' || j.status === 'queued' ? [b('Pause', act('pause'))]
+      : [b(j.status === 'error' ? 'Try again' : 'Resume', act('resume'))];
+    r.acts.replaceChildren(...list, b(j.status === 'done' ? 'Clear' : 'Remove', act('remove')));
+  }
+  r.bar.hidden = j.status === 'done' || j.status === 'queued' && !j.done;
+  if (!r.bar.hidden) paint(r.bar, j);
+  return r.li;
+}
+function paint(bar, j) {
+  const wait = j.status === 'running' && !j.total;
+  bar.classList.toggle('wait', wait);
+  const pieces = wait ? [[0, .22]] : !j.total ? [] : j.segs.length ? j.segs.map(s => [s.start / j.total, s.done / j.total]) : [[0, Math.min(1, j.done / j.total)]];
+  const marks = !wait && j.total ? j.segs.filter(s => s.start) : [];
+  while (bar.children.length > pieces.length + marks.length) bar.lastChild.remove();
+  const at = (i, tag) => { let c = bar.children[i]; if (!c || c.localName !== tag) { const n = el(tag); c ? c.replaceWith(n) : bar.append(n); c = n; } return c; };
+  pieces.forEach(([l, w], i) => { const c = at(i, 'i'); c.style.left = l * 100 + '%'; c.style.width = w * 100 + '%'; });
+  marks.forEach((s, i) => { at(pieces.length + i, 'b').style.left = s.start / j.total * 100 + '%'; });
+}
+
+function draw() {
+  const show = jobs.filter(tests[view]).reverse();
+  for (const id of rows.keys()) if (!jobs.some(j => j.id === id)) rows.delete(id);
+  const want = show.map(row), list = $('list');
+  if (want.length !== list.children.length || want.some((w, i) => w !== list.children[i])) list.replaceChildren(...want);
+  list.hidden = !show.length; $('empty').hidden = !!show.length;
+  if (!show.length) { $('empty').children[0].textContent = blanks[view][0]; $('empty').children[1].textContent = blanks[view][1]; }
+  document.querySelectorAll('nav [data-view]').forEach(b => {
+    b.children[0].textContent = jobs.filter(tests[b.dataset.view]).length || '';
+    b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
+  });
+  const run = jobs.filter(j => j.status === 'running');
+  const sum = run.reduce((a, j) => a + j.speed, 0);
+  if (!said) $('total').textContent = run.length ? `${run.length} downloading at ${size(sum)}/s` : 'Idle';
+  $('pauseAll').disabled = !jobs.some(j => j.status === 'running' || j.status === 'queued');
+  $('resumeAll').disabled = !jobs.some(j => j.status === 'paused' || j.status === 'error');
+}
+let said = 0;
+function say(m) { $('total').textContent = String(m); clearTimeout(said); said = setTimeout(() => { said = 0; draw(); }, 5000); }
+async function refresh() { try { jobs = await invoke('snapshot'); draw(); } catch (e) { say(e); } }
+
+function options(sel, heights) {
+  const o = [['best', 'Best available']];
+  (heights || [2160, 1080, 720, 480]).forEach(h => o.push([String(h), `${h}p${h === 2160 ? ' (4K)' : ''}`]));
+  if (heights && !heights.length) o.length = 1;
+  o.push(['mp3', 'Audio only, MP3'], ['m4a', 'Audio only, M4A']);
+  sel.replaceChildren(...o.map(([v, t]) => new Option(t, v)));
+}
+async function begin(url, referer) {
+  url = url.trim(); if (!url) return;
+  const mine = ++ticket;
+  pending = { url, referer, dir: conf.dir };
+  $('addTitle').textContent = 'Checking the link';
+  $('addMeta').textContent = url.length > 90 ? url.slice(0, 90) + '…' : url;
+  $('addError').textContent = ''; $('addFields').hidden = true; $('addGo').disabled = true; $('sha').value = ''; $('subs').checked = false;
+  if (!$('addBox').open) $('addBox').showModal();
+  try {
+    const r = await invoke('inspect', { url });
+    if (mine !== ticket || !$('addBox').open) return;
+    const isVideo = pending.isVideo = r.kind === 'video';
+    if (isVideo) {
+      const v = r.video, s = v.seconds;
+      $('addTitle').textContent = pending.title = v.title;
+      $('addMeta').textContent = [v.site === 'Generic' ? '' : v.site, s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : ''].filter(Boolean).join('  ·  ');
+      options($('quality'), v.has_video ? v.heights : []);
+    } else {
+      $('addTitle').textContent = pending.title = r.name;
+      $('addMeta').textContent = [size(r.size), r.resumable ? 'Can be paused and resumed' : 'This site doesn’t support resume'].filter(Boolean).join('  ·  ');
+    }
+    $('qRow').hidden = !isVideo; $('subRow').hidden = !isVideo || !r.video.subs; $('shaRow').hidden = isVideo;
+    $('addDir').textContent = pending.dir; $('addFields').hidden = false; $('addGo').disabled = false; $('addGo').focus();
+  } catch (e) {
+    if (mine !== ticket) return;
+    $('addTitle').textContent = 'Can’t download this link'; $('addError').textContent = String(e);
+  }
+}
+const pick = async from => (await invoke('plugin:dialog|open', { options: { directory: true, defaultPath: from } })) || from;
+
+$('quick').onsubmit = e => { e.preventDefault(); begin($('link').value); };
+$('addPick').onclick = async () => { pending.dir = await pick(pending.dir); $('addDir').textContent = pending.dir; };
+$('addGo').onclick = async e => {
+  e.preventDefault();
+  try {
+    await invoke('add', { job: { url: pending.url, kind: pending.isVideo ? 'video' : 'file', title: pending.title, dir: pending.dir, referer: pending.referer || null,
+      quality: pending.isVideo ? $('quality').value : 'best', subs: pending.isVideo && $('subs').checked, sha256: pending.isVideo ? null : $('sha').value } });
+    $('addBox').close(); $('link').value = ''; refresh();
+  } catch (x) { $('addError').textContent = String(x); }
+};
+$('many').onclick = () => { options($('manyQ')); $('manyError').textContent = ''; $('manyBox').showModal(); $('links').focus(); };
+$('manyGo').onclick = async e => {
+  e.preventDefault();
+  const bad = [];
+  for (const url of $('links').value.split(/\s+/).filter(Boolean)) {
+    try { await invoke('add', { job: { url, quality: $('manyQ').value } }); } catch { bad.push(url); }
+  }
+  $('links').value = bad.join('\n'); refresh();
+  if (bad.length) $('manyError').textContent = 'These aren’t web links, so they weren’t added.'; else $('manyBox').close();
+};
+$('pauseAll').onclick = async () => { for (const j of jobs) if (j.status === 'running' || j.status === 'queued') await invoke('act', { id: j.id, what: 'pause' }); refresh(); };
+$('resumeAll').onclick = async () => { for (const j of jobs) if (j.status === 'paused' || j.status === 'error') await invoke('act', { id: j.id, what: 'resume' }); refresh(); };
+document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; draw(); });
+
+let newDir;
+const version = async () => { $('ver').textContent = `yt-dlp ${await invoke('tool_version')}`; };
+$('openSettings').onclick = () => {
+  newDir = conf.dir; $('setDir').textContent = newDir; $('sMax').value = conf.max_active; $('sCon').value = conf.connections; $('sLim').value = conf.limit_kb;
+  $('token').textContent = conf.token; $('setError').textContent = ''; $('copy').textContent = 'Copy'; $('setBox').showModal(); version();
+};
+$('setPick').onclick = async () => { newDir = await pick(newDir); $('setDir').textContent = newDir; };
+$('copy').onclick = () => {
+  const r = document.createRange(); r.selectNodeContents($('token')); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  $('copy').textContent = document.execCommand('copy') ? 'Copied' : 'Press Cmd+C';
+};
+$('upd').onclick = async () => {
+  $('upd').disabled = true; $('ver').textContent = 'Updating…'; $('setError').textContent = '';
+  try { $('ver').textContent = `yt-dlp ${await invoke('tool_update')}`; } catch (e) { $('setError').textContent = String(e); version(); }
+  $('upd').disabled = false;
+};
+$('setGo').onclick = async e => {
+  e.preventDefault();
+  const n = id => Math.max(0, Math.floor(Number($(id).value) || 0));
+  try { conf = await invoke('save_settings', { value: { dir: newDir, max_active: n('sMax'), connections: n('sCon'), limit_kb: n('sLim'), token: '' } }); $('setBox').close(); limit(); }
+  catch (x) { $('setError').textContent = String(x); }
+};
+const limit = () => { $('limit').textContent = conf.limit_kb ? `Limited to ${size(conf.limit_kb * 1024)}/s` : ''; };
+
+(async () => {
+  conf = await invoke('settings'); limit();
+  await listen('link', e => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); begin(e.payload.url, e.payload.referer); });
+  await refresh(); setInterval(refresh, 500); $('link').focus();
+})();
