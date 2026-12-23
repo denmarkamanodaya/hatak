@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "hatak",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Sends videos and downloads to the hatak app on this computer.",
   "permissions": ["contextMenus", "downloads", "storage", "activeTab"],
   "host_permissions": ["http://127.0.0.1/*"],

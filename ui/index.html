@@ -7,8 +7,10 @@
 </head>
 <body>
 <nav aria-label="Lists">
+  <div class="mark">hatak</div>
   <button data-view="all">All <span></span></button>
   <button data-view="active">In progress <span></span></button>
+  <button data-view="hold">Needs OK <span></span></button>
   <button data-view="done">Finished <span></span></button>
   <hr>
   <button data-view="video">Video and audio <span></span></button>
@@ -17,18 +19,19 @@
   <button id="openSettings">Settings</button>
 </nav>
 <main>
-  <header>
-    <form id="quick">
-      <input id="link" type="text" placeholder="Paste a video or file link" aria-label="Link" autocomplete="off" spellcheck="false">
-      <button class="primary">Add</button>
-    </form>
-    <button id="many">Add several</button>
+  <form id="quick" class="add">
+    <input id="link" type="text" placeholder="Paste a video, playlist or file link" aria-label="Link" autocomplete="off" spellcheck="false">
+    <button class="primary">Add</button>
+    <button type="button" id="many">Add several</button>
+  </form>
+  <div class="head">
+    <h1 id="viewTitle"></h1>
     <button id="pauseAll">Pause all</button>
     <button id="resumeAll">Resume all</button>
-  </header>
+  </div>
   <ul id="list"></ul>
   <div id="empty"><h2></h2><p></p></div>
-  <footer><span id="total"></span><span id="limit"></span></footer>
+  <footer><span id="total" role="status"></span><span id="limit"></span></footer>
 </main>
 
 <dialog id="addBox" aria-labelledby="addTitle">
@@ -39,20 +42,60 @@
     <div id="addFields">
       <label id="qRow">Quality<select id="quality"></select></label>
       <label id="subRow" class="check"><input type="checkbox" id="subs"> Include subtitles (English, Filipino)</label>
+      <label id="passRow">Server password<input id="pass" type="password" autocomplete="off"></label>
       <label id="shaRow">SHA-256 checksum, if the site gives one<input id="sha" type="text" autocomplete="off" spellcheck="false"></label>
       <div class="row"><span class="quiet">Save in</span><span id="addDir" class="path"></span><button type="button" id="addPick">Change</button></div>
+      <div id="rights" class="rights">
+        <b>No open licence found</b>
+        <p class="quiet">Many sites don’t allow downloads without permission, even for private use.</p>
+        <label class="check"><input type="checkbox" id="own"> I own this video or have permission to save it</label>
+      </div>
     </div>
-    <div class="end"><button value="no">Cancel</button><button id="addGo" class="primary" value="yes">Download</button></div>
+    <div class="end"><button class="plain" value="no">Cancel</button><button id="addGo" class="primary" value="yes">Download</button></div>
+  </form>
+</dialog>
+
+<dialog id="listBox" aria-labelledby="listTitle">
+  <form method="dialog">
+    <h2 id="listTitle"></h2>
+    <p id="listMeta" class="quiet" role="status"></p>
+    <ul id="items" class="items"></ul>
+    <div class="grid two"><label>Quality<select id="listQ"></select></label><button type="button" id="listAll"></button></div>
+    <div class="rights">
+      <label class="check"><input type="checkbox" id="listOwn"> I own the selected videos or have permission to save them</label>
+      <p class="quiet">Leave this empty and only openly licensed videos start. The rest wait in Needs OK.</p>
+    </div>
+    <p id="listError" class="error" role="alert"></p>
+    <div class="end"><button class="plain" value="no">Cancel</button><button id="listGo" class="primary" value="yes"></button></div>
   </form>
 </dialog>
 
 <dialog id="manyBox" aria-labelledby="manyTitle">
   <form method="dialog">
     <h2 id="manyTitle">Add several links</h2>
-    <label>One link per line<textarea id="links" rows="7" spellcheck="false"></textarea></label>
+    <label>One link per line. Use [01-50] for numbered files.<textarea id="links" rows="6" spellcheck="false"></textarea></label>
+    <p id="manyCount" class="quiet" role="status"></p>
     <label>Video quality<select id="manyQ"></select></label>
+    <label class="check"><input type="checkbox" id="manyOwn"> I own any videos here or have permission to save them</label>
     <p id="manyError" class="error" role="alert"></p>
-    <div class="end"><button value="no">Cancel</button><button id="manyGo" class="primary" value="yes">Add to queue</button></div>
+    <div class="end"><button class="plain" value="no">Cancel</button><button id="manyGo" class="primary" value="yes">Add to queue</button></div>
+  </form>
+</dialog>
+
+<dialog id="okBox" aria-labelledby="okTitle">
+  <form method="dialog">
+    <h2 id="okTitle"></h2>
+    <p>No open licence was found. Many sites don’t allow downloads without permission, even for private use.</p>
+    <div class="end"><button class="plain" value="no">Cancel</button><button id="okGo" class="primary" value="yes">I own it or have permission</button></div>
+  </form>
+</dialog>
+
+<dialog id="passBox" aria-labelledby="passTitle">
+  <form method="dialog">
+    <h2 id="passTitle">Server password</h2>
+    <label><span id="passFor"></span><input id="passAgain" type="password" autocomplete="off"></label>
+    <p class="quiet">hatak forgets this when it closes.</p>
+    <div class="end"><button class="plain" type="button" id="passNo">Cancel</button><button id="passGo" class="primary" value="yes">Try again</button></div>
   </form>
 </dialog>
 
@@ -60,19 +103,25 @@
   <form method="dialog">
     <h2 id="setTitle">Settings</h2>
     <div class="row"><span class="quiet">Save in</span><span id="setDir" class="path"></span><button type="button" id="setPick">Change</button></div>
+    <label class="check"><input type="checkbox" id="sSort"> Sort finished files into Video, Music, Documents and Apps</label>
     <div class="grid">
       <label>Downloads at once<input type="number" id="sMax" min="1" max="10"></label>
       <label>Connections per file<input type="number" id="sCon" min="1" max="16"></label>
       <label>Speed limit, KB/s<input type="number" id="sLim" min="0"></label>
     </div>
     <p class="quiet">Set the speed limit to 0 for full speed.</p>
+    <h3>Schedule</h3>
+    <label class="check"><input type="checkbox" id="sOn"> Only download at set hours</label>
+    <div class="grid two"><label>Start<input type="time" id="sStart"></label><label>Stop<input type="time" id="sEnd"></label></div>
+    <div id="days" class="days" role="group" aria-label="Days"></div>
+    <p class="quiet">hatak must be open and the Mac awake at the start time. It keeps the Mac awake while it downloads, unless you close the lid.</p>
     <h3>Chrome button</h3>
     <p class="quiet">Paste this pairing code into the hatak extension. Keep it private.</p>
     <div class="row"><code id="token"></code><button type="button" id="copy">Copy</button></div>
     <h3>Video tool</h3>
     <div class="row"><span id="ver" class="path">yt-dlp</span><button type="button" id="upd">Update</button></div>
     <p id="setError" class="error" role="alert"></p>
-    <div class="end"><button value="no">Cancel</button><button id="setGo" class="primary" value="yes">Save</button></div>
+    <div class="end"><button class="plain" value="no">Cancel</button><button id="setGo" class="primary" value="yes">Save</button></div>
   </form>
 </dialog>
 <script src="app.js"></script>

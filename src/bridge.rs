@@ -44,7 +44,7 @@ async fn handle(e: Arc<Engine>, mut s: TcpStream, on_link: &(dyn Fn(Value) + Sen
 fn same(a: &[u8], b: &[u8]) -> bool { a.len() == b.len() && a.iter().zip(b).fold(0, |x, (p, q)| x | (p ^ q)) == 0 }
 
 async fn add(e: &Engine, v: Value, on_link: &(dyn Fn(Value) + Send + Sync)) -> (u16, Value) {
-    let url = match check_url(v["url"].as_str().unwrap_or("")) { Ok(u) => u, Err(m) => return (400, json!({"error": m})) };
+    let url = match web_url(v["url"].as_str().unwrap_or("")) { Ok(u) => u, Err(m) => return (400, json!({"error": m})) };
     let referer = v["referer"].as_str().map(String::from);
     if v["capture"] == true {
         // Only take over a browser download if the app can really fetch it by itself.

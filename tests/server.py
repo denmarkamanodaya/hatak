@@ -10,6 +10,7 @@ class H(BaseHTTPRequestHandler):
         mode, _, name = self.path.strip("/").partition("/")
         p = os.path.join(ROOT, name)
         if not os.path.isfile(p): self.send_response(404); self.send_header("Content-Length", "0"); self.end_headers(); return
+        if mode == "busy": self.send_response(503); self.send_header("Content-Length", "0"); self.end_headers(); return
         data = open(p, "rb").read(); n = len(data)
         rng = re.match(r"bytes=(\d+)-(\d+)?", self.headers.get("Range", "")) if mode != "norange" else None
         a, b = (int(rng[1]), min(int(rng[2] or n - 1), n - 1)) if rng else (0, n - 1)

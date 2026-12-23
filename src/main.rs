@@ -1,4 +1,4 @@
-use hatak_core::{bridge, engine::*, file, video};
+use hatak_core::{bridge, engine::*, file, remote, rules, video};
 use serde_json::{json, Value};
 use std::{path::{Path, PathBuf}, sync::Arc};
 use tauri::{Emitter, Manager, RunEvent, State};
@@ -6,7 +6,10 @@ use tauri::{Emitter, Manager, RunEvent, State};
 type E<'a> = State<'a, Arc<Engine>>;
 
 #[tauri::command]
-async fn snapshot(e: E<'_>) -> Result<Vec<Job>, String> { Ok(e.jobs()) }
+async fn snapshot(e: E<'_>) -> Result<Value, String> {
+    let (day, minute) = rules::local_now();
+    Ok(json!({"jobs": e.jobs(), "open": e.settings().schedule.open(day, minute)}))
+}
 #[tauri::command]
 async fn settings(e: E<'_>) -> Result<Settings, String> { Ok(e.settings()) }
 #[tauri::command]
@@ -14,18 +17,40 @@ async fn save_settings(e: E<'_>, value: Settings) -> Result<Settings, String> { 
 #[tauri::command]
 async fn add(e: E<'_>, job: NewJob) -> Result<u64, String> { e.add(job) }
 #[tauri::command]
+async fn add_all(e: E<'_>, jobs: Vec<NewJob>) -> Result<Vec<String>, String> {
+    if jobs.len() > rules::MOST { return Err(format!("Add up to {} links at a time.", rules::MOST)); }
+    Ok(e.add_all(jobs))
+}
+#[tauri::command]
+async fn expand(text: String) -> Result<Vec<String>, String> { rules::expand(&text) }
+#[tauri::command]
+async fn unlock(e: E<'_>, id: u64, password: String) -> Result<(), String> { e.unlock(id, password); Ok(()) }
+#[tauri::command]
 async fn act(e: E<'_>, id: u64, what: String) -> Result<(), String> {
-    match what.as_str() { "pause" => e.pause(id), "resume" => e.resume(id), "remove" => e.remove(id), _ => return Err("Unknown action".into()) }
+    match what.as_str() { "pause" => e.pause(id), "resume" => e.resume(id), "remove" => e.remove(id), "confirm" => e.confirm(id), "now" => e.start_now(id), _ => return Err("Unknown action".into()) }
     Ok(())
 }
 #[tauri::command]
 async fn inspect(e: E<'_>, url: String) -> Result<Value, String> {
-    let url = check_url(&url)?;
+    let url = e.stash(&check_url(&url)?)?;
+    if is_remote(&url) {
+        return match remote::probe(&e.tools, &url, e.secret(&url).as_deref()).await {
+            Ok(p) => Ok(json!({"kind": "file", "name": name_from_url(&url), "size": p.total, "resumable": true, "plain": url.starts_with("ftp:")})),
+            Err(Fail::Password) => Ok(json!({"kind": "file", "name": name_from_url(&url), "resumable": true, "plain": url.starts_with("ftp:"), "locked": true})),
+            Err(f) => Err(f.text()),
+        };
+    }
     if let Ok(p) = file::probe(&e.client, &url, None).await {
         if !p.is_page { return Ok(json!({"kind": "file", "name": p.name, "size": p.total, "resumable": p.ranges})); }
     }
-    let v = video::info(&e.tools, &url).await?;
-    Ok(json!({"kind": "video", "video": v}))
+    Ok(match video::look(&e.tools, &url).await.map_err(Fail::text)? {
+        video::Look::Many(p) => json!({"kind": "playlist", "playlist": p}),
+        video::Look::One(v) => {
+            let licence = v.licence.clone().filter(|l| rules::is_open(l));
+            if let Some(l) = &licence { e.note_open(&url, l); }
+            json!({"kind": "video", "video": v, "open": licence})
+        }
+    })
 }
 #[tauri::command]
 async fn show(e: E<'_>, id: u64, open: bool) -> Result<(), String> {
@@ -53,7 +78,7 @@ fn tools(data: &Path) -> Tools {
         let _ = std::fs::remove_file(&mine);
         let _ = std::fs::copy(&shipped, &mine);
     }
-    Tools { ytdlp: env("HATAK_YTDLP").unwrap_or(mine), ffmpeg: env("HATAK_FFMPEG").unwrap_or(res.join("ffmpeg")) }
+    Tools { ytdlp: env("HATAK_YTDLP").unwrap_or(mine), ffmpeg: env("HATAK_FFMPEG").unwrap_or(res.join("ffmpeg")), ssh_config: None }
 }
 
 fn main() {
@@ -77,7 +102,7 @@ fn main() {
             });
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![snapshot, settings, save_settings, add, act, inspect, show, tool_version, tool_update])
+        .invoke_handler(tauri::generate_handler![snapshot, settings, save_settings, add, add_all, expand, unlock, act, inspect, show, tool_version, tool_update])
         .build(tauri::generate_context!())
         .expect("hatak could not start")
         .run(|app, ev| if let RunEvent::Exit = ev { app.state::<Arc<Engine>>().stop_all(); });

@@ -16,7 +16,7 @@ fn with_ref(r: RequestBuilder, referer: Option<&str>) -> RequestBuilder {
     match referer { Some(v) => r.header(REFERER, v), None => r }
 }
 
-pub async fn probe(c: &Client, url: &str, referer: Option<&str>) -> Result<Probe, String> {
+pub async fn probe(c: &Client, url: &str, referer: Option<&str>) -> Result<Probe, Fail> {
     let r = with_ref(c.get(url), referer).header(RANGE, "bytes=0-0").send().await.map_err(net_err)?;
     let st = r.status();
     let h = r.headers();
@@ -54,30 +54,31 @@ fn disposition_name(d: &str) -> Option<String> {
     plain
 }
 
-fn status_text(s: StatusCode) -> String {
-    match s.as_u16() {
+fn status_text(s: StatusCode) -> Fail {
+    let text = match s.as_u16() {
         401 | 403 => "The site refused this link. It may need you to be signed in, or it has expired.".into(),
         404 | 410 => "The file isn't there any more.".into(),
         429 => "The site says there are too many requests. Try again later or use fewer connections.".into(),
         n => format!("The site answered with error {n}."),
-    }
+    };
+    if s.is_server_error() || matches!(s.as_u16(), 408 | 429) { Fail::Retry(text) } else { Fail::Final(text) }
 }
-fn net_err(e: reqwest::Error) -> String {
-    if e.is_timeout() { "The site took too long to answer.".into() }
-    else if e.is_connect() { "Couldn't connect to the site.".into() }
-    else { "The connection dropped.".into() }
+fn net_err(e: reqwest::Error) -> Fail {
+    Fail::Retry(if e.is_timeout() { "The site took too long to answer." }
+    else if e.is_connect() { "Couldn't connect to the site." }
+    else { "The connection dropped." }.into())
 }
-fn disk_err(e: std::io::Error) -> String {
-    if e.raw_os_error() == Some(libc::ENOSPC) { "The disk is full.".into() } else { format!("Couldn't write the file: {e}") }
+pub fn disk_err(e: std::io::Error) -> Fail {
+    Fail::Final(if e.raw_os_error() == Some(libc::ENOSPC) { "The disk is full.".into() } else { format!("Couldn't write the file: {e}") })
 }
 
 pub async fn download(e: Arc<Engine>, id: u64, tok: CancellationToken) -> Outcome {
-    let job = e.job(id).ok_or(None)?;
+    let job = e.job(id).ok_or(Fail::Stopped)?;
     let p = tokio::select! {
-        r = probe(&e.client, &job.url, job.referer.as_deref()) => r.map_err(Some)?,
-        _ = tok.cancelled() => return Err(None),
+        r = probe(&e.client, &job.url, job.referer.as_deref()) => r?,
+        _ = tok.cancelled() => return Err(Fail::Stopped),
     };
-    if p.is_page { return Err(Some("This link opens a web page, not a file. Add it as a video instead.".into())); }
+    if p.is_page { return Err(Fail::Final("This link opens a web page, not a file. Add it as a video instead.".into())); }
 
     // Carry on only if it is still the same file and the part file is still there.
     let same = p.ranges && !job.segs.is_empty() && job.total == p.total && job.tag == p.tag
@@ -94,8 +95,8 @@ pub async fn download(e: Arc<Engine>, id: u64, tok: CancellationToken) -> Outcom
             }
             _ => vec![],
         };
-        let f = File::create(&part).map_err(|x| Some(disk_err(x)))?;
-        if let Some(t) = p.total { f.set_len(t).map_err(|x| Some(disk_err(x)))?; }
+        let f = File::create(&part).map_err(disk_err)?;
+        if let Some(t) = p.total { f.set_len(t).map_err(disk_err)?; }
         e.edit(id, |j| {
             j.done = 0; j.total = p.total; j.tag = p.tag.clone(); j.segs = segs; j.resumable = p.ranges;
             j.part = Some(part.clone()); j.title = p.name.clone();
@@ -104,7 +105,7 @@ pub async fn download(e: Arc<Engine>, id: u64, tok: CancellationToken) -> Outcom
     e.edit(id, |j| { j.note.clear(); j.segs.iter_mut().for_each(|s| s.busy = false); });
     e.save();
 
-    let f = Arc::new(File::options().write(true).open(&part).map_err(|x| Some(disk_err(x)))?);
+    let f = Arc::new(File::options().write(true).open(&part).map_err(disk_err)?);
     if p.ranges && p.total != Some(0) {
         let mut set = tokio::task::JoinSet::new();
         for i in 0..e.settings().connections {
@@ -114,28 +115,32 @@ pub async fn download(e: Arc<Engine>, id: u64, tok: CancellationToken) -> Outcom
         while let Some(r) = set.join_next().await {
             if let Ok(Err(m)) = r { why = Some(m); }
         }
-        if tok.is_cancelled() { return Err(None); }
-        let left: u64 = e.job(id).ok_or(None)?.segs.iter().map(Seg::left).sum();
-        if left > 0 { return Err(Some(why.unwrap_or_else(|| "The download stopped early. Press resume to continue.".into()))); }
+        if tok.is_cancelled() { return Err(Fail::Stopped); }
+        let left: u64 = e.job(id).ok_or(Fail::Stopped)?.segs.iter().map(Seg::left).sum();
+        if left > 0 { return Err(why.unwrap_or_else(|| Fail::Retry("The download stopped early.".into()))); }
     } else {
         whole(&e, id, &f, &job, p.total, &tok).await?;
     }
-    f.sync_all().map_err(|x| Some(disk_err(x)))?;
+    f.sync_all().map_err(disk_err)?;
     drop(f);
 
-    if let Some(want) = job.sha256 {
+    finish(&e, id, &part).await
+}
+
+/// Checks the checksum if there is one, then moves the finished file into place.
+pub async fn finish(e: &Engine, id: u64, part: &Path) -> Outcome {
+    let job = e.job(id).ok_or(Fail::Stopped)?;
+    if let Some(want) = &job.sha256 {
         e.edit(id, |j| j.note = "Checking".into());
-        let path = part.clone();
-        let got = tokio::task::spawn_blocking(move || hash(&path)).await.unwrap().map_err(|x| Some(disk_err(x)))?;
-        if got != want {
+        let path = part.to_path_buf();
+        let got = tokio::task::spawn_blocking(move || hash(&path)).await.unwrap().map_err(disk_err)?;
+        if got != *want {
             e.edit(id, |j| { j.segs.clear(); j.done = 0; });
-            return Err(Some("The checksum doesn't match, so this file may be damaged or altered. Resume downloads it again.".into()));
+            let _ = std::fs::remove_file(part);
+            return Err(Fail::Final("The checksum doesn't match, so this file may be damaged or altered. Try again downloads it from the start.".into()));
         }
     }
-    let name = e.job(id).ok_or(None)?.title;
-    let out = free_path(&job.dir, &name, |f| f.exists());
-    std::fs::rename(&part, &out).map_err(|x| Some(disk_err(x)))?;
-    Ok(out)
+    place(&job, &job.title, part)
 }
 
 fn hash(p: &Path) -> std::io::Result<String> {
@@ -159,7 +164,7 @@ fn claim(e: &Engine, id: u64) -> Option<usize> {
     }).flatten()
 }
 
-async fn worker(e: Arc<Engine>, id: u64, f: Arc<File>, url: String, referer: Option<String>, tok: CancellationToken, n: usize) -> Result<(), String> {
+async fn worker(e: Arc<Engine>, id: u64, f: Arc<File>, url: String, referer: Option<String>, tok: CancellationToken, n: usize) -> Result<(), Fail> {
     tokio::time::sleep(Duration::from_millis(40 * n as u64)).await;
     while let Some(i) = claim(&e, id) {
         let mut tries = 0;
@@ -173,8 +178,8 @@ async fn worker(e: Arc<Engine>, id: u64, f: Arc<File>, url: String, referer: Opt
             if left == 0 { break; }
             if now > before { tries = 0; }
             tries += 1;
-            let err = r.err().unwrap_or_else(|| "The connection dropped.".into());
-            if tries >= TRIES || err.starts_with("The disk") || err.starts_with("Couldn't write") {
+            let err = r.err().unwrap_or_else(|| Fail::Retry("The connection dropped.".into()));
+            if tries >= TRIES || !matches!(err, Fail::Retry(_)) {
                 e.edit(id, |j| j.segs[i].busy = false);
                 return Err(err);
             }
@@ -188,23 +193,23 @@ async fn worker(e: Arc<Engine>, id: u64, f: Arc<File>, url: String, referer: Opt
     Ok(())
 }
 
-async fn piece(e: &Engine, id: u64, f: &File, url: &str, referer: Option<&str>, i: usize) -> Result<(), String> {
-    let (from, to, tag) = e.edit(id, |j| (j.segs[i].start + j.segs[i].done, j.segs[i].end, j.tag.clone())).ok_or("Removed")?;
+async fn piece(e: &Engine, id: u64, f: &File, url: &str, referer: Option<&str>, i: usize) -> Result<(), Fail> {
+    let (from, to, tag) = e.edit(id, |j| (j.segs[i].start + j.segs[i].done, j.segs[i].end, j.tag.clone())).ok_or(Fail::Stopped)?;
     let mut req = with_ref(e.client.get(url), referer).header(RANGE, format!("bytes={from}-{}", to - 1));
     if !tag.is_empty() { req = req.header(IF_RANGE, tag); }
     let r = req.send().await.map_err(net_err)?;
-    if r.status() == StatusCode::OK { return Err("The file changed on the site. Remove it and add it again.".into()); }
+    if r.status() == StatusCode::OK { return Err(Fail::Final("The file changed on the site. Remove it and add it again.".into())); }
     if r.status() != StatusCode::PARTIAL_CONTENT { return Err(status_text(r.status())); }
     let start = r.headers().get(CONTENT_RANGE).and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("bytes ")).and_then(|v| v.split('-').next()).and_then(|v| v.parse::<u64>().ok());
-    if start != Some(from) { return Err("The site sent the wrong part of the file.".into()); }
+    if start != Some(from) { return Err(Fail::Final("The site sent the wrong part of the file.".into())); }
     let mut body = r.bytes_stream();
     let mut at = from;
     while let Some(chunk) = body.next().await {
         let chunk = chunk.map_err(net_err)?;
         e.throttle(chunk.len()).await;
         // The end can move closer if another connection took over the second half.
-        let end = e.edit(id, |j| j.segs[i].end).ok_or("Removed")?;
+        let end = e.edit(id, |j| j.segs[i].end).ok_or(Fail::Stopped)?;
         let n = (chunk.len() as u64).min(end.saturating_sub(at)) as usize;
         f.write_all_at(&chunk[..n], at).map_err(disk_err)?;
         at += n as u64;
@@ -213,14 +218,14 @@ async fn piece(e: &Engine, id: u64, f: &File, url: &str, referer: Option<&str>, 
             let n = (n as u64).min(s.left());
             s.done += n; j.done += n;
             j.segs[i].left() == 0
-        }).ok_or("Removed")?;
+        }).ok_or(Fail::Stopped)?;
         if full { break; }
     }
     Ok(())
 }
 
 /// For servers that can't send parts: one connection, and it starts over after a pause.
-async fn whole(e: &Engine, id: u64, f: &File, job: &Job, total: Option<u64>, tok: &CancellationToken) -> Result<(), Option<String>> {
+async fn whole(e: &Engine, id: u64, f: &File, job: &Job, total: Option<u64>, tok: &CancellationToken) -> Result<(), Fail> {
     if total == Some(0) { return Ok(()); }
     e.edit(id, |j| { j.done = 0; j.note = "This site doesn't support resume".into(); });
     let go = async {
@@ -235,9 +240,9 @@ async fn whole(e: &Engine, id: u64, f: &File, job: &Job, total: Option<u64>, tok
             at += c.len() as u64;
             e.edit(id, |j| j.done = at);
         }
-        if total.is_some_and(|t| t != at) { return Err("The connection dropped.".into()); }
+        if total.is_some_and(|t| t != at) { return Err(Fail::Retry("The connection dropped.".into())); }
         f.set_len(at).map_err(disk_err)
     };
-    tokio::select! { r = go => r.map_err(Some), _ = tok.cancelled() => Err(None) }
+    tokio::select! { r = go => r, _ = tok.cancelled() => Err(Fail::Stopped) }
 }
 
