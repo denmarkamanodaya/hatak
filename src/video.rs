@@ -113,6 +113,8 @@ fn playlist(v: &Value) -> Playlist {
 }
 
 fn parse(v: &Value) -> VideoInfo {
+    // Some sites, such as archive.org, put the licence on the page and not on each video.
+    let page = v["license"].as_str();
     let v = v["entries"].as_array().and_then(|a| a.first()).unwrap_or(v);
     let fm = v["formats"].as_array().cloned().unwrap_or_default();
     let mut h: Vec<u64> = fm.iter().filter(|f| f["vcodec"] != "none").filter_map(|f| f["height"].as_u64()).collect::<HashSet<_>>().into_iter().collect();
@@ -123,7 +125,7 @@ fn parse(v: &Value) -> VideoInfo {
         seconds: v["duration"].as_f64(), heights: h,
         subs: v["subtitles"].as_object().is_some_and(|o| !o.is_empty()),
         has_video: fm.is_empty() || fm.iter().any(|f| f["vcodec"] != "none"),
-        licence: v["license"].as_str().map(String::from),
+        licence: v["license"].as_str().or(page).map(String::from),
     }
 }
 
@@ -219,6 +221,14 @@ mod tests {
         assert!(!p.more);
         let p = playlist(&json!({"entries": (0..MOST + 1).map(e).collect::<Vec<_>>()}));
         assert!(p.items.len() == MOST && p.more);
+    }
+
+    #[test]
+    fn licence_comes_from_the_video_or_else_its_page() {
+        let l = |v| parse(&v).licence;
+        assert_eq!(l(json!({"license": "page", "entries": [{"title": "a"}]})).as_deref(), Some("page"));
+        assert_eq!(l(json!({"license": "page", "entries": [{"license": "own"}]})).as_deref(), Some("own"));
+        assert_eq!(l(json!({"title": "a"})), None);
     }
 
     #[test]

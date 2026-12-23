@@ -160,6 +160,7 @@ mod tests {
         assert_eq!(quote("-x").unwrap(), "\"./-x\"");
         let u = parse("ftp://me@h/x").unwrap();
         assert!(curl(&u, Some("a\nurl = x")).is_err());
+        assert!(!format!("{:?}", curl(&u, Some("ecret")).unwrap().cmd.as_std()).contains("ecret"), "password must go in through stdin");
         assert!(curl(&u, Some("a\"b\\c")).unwrap().input.contains(r#"user = "me:a\"b\\c""#));
     }
 
