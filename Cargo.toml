@@ -2,6 +2,8 @@
 name = "hatak"
 version = "0.2.0"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/denmarkamanodaya/hatak"
 description = "A download manager for files and video"
 
 [lib]
