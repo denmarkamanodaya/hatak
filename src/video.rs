@@ -50,9 +50,9 @@ fn command(t: &Tools) -> Command {
 fn explain(err: &str) -> String {
     let line = err.lines().rev().find(|l| l.contains("ERROR")).or_else(|| err.lines().last()).unwrap_or("").trim();
     let low = line.to_lowercase();
-    if low.contains("drm") { "This video is copy-protected, so Hatak can't save it.".into() }
+    if low.contains("drm") { "This video is copy-protected, so hatak can't save it.".into() }
     else if low.contains("unsupported url") { "No video found on that page.".into() }
-    else if low.contains("log in") || low.contains("login") || low.contains("sign in") || low.contains("private") { "This video needs an account, so Hatak can't reach it.".into() }
+    else if low.contains("log in") || low.contains("login") || low.contains("sign in") || low.contains("private") { "This video needs an account, so hatak can't reach it.".into() }
     else if line.is_empty() { "The video tool stopped without a reason. Try updating it in Settings.".into() }
     else {
         let s = line.trim_start_matches("ERROR:").trim();

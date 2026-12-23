@@ -79,6 +79,6 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![snapshot, settings, save_settings, add, act, inspect, show, tool_version, tool_update])
         .build(tauri::generate_context!())
-        .expect("Hatak could not start")
+        .expect("hatak could not start")
         .run(|app, ev| if let RunEvent::Exit = ev { app.state::<Arc<Engine>>().stop_all(); });
 }

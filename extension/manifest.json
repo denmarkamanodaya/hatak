@@ -1,11 +1,11 @@
 {
   "manifest_version": 3,
-  "name": "Hatak",
+  "name": "hatak",
   "version": "0.1.0",
-  "description": "Sends videos and downloads to the Hatak app on this computer.",
+  "description": "Sends videos and downloads to the hatak app on this computer.",
   "permissions": ["contextMenus", "downloads", "storage", "activeTab"],
   "host_permissions": ["http://127.0.0.1/*"],
   "background": { "service_worker": "background.js" },
-  "action": { "default_title": "Hatak", "default_popup": "popup.html" },
+  "action": { "default_title": "hatak", "default_popup": "popup.html" },
   "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" }
 }

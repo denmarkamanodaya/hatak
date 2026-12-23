@@ -111,7 +111,7 @@ async fn chrome_bridge_needs_the_code() {
     let at = format!("http://{}/add", l.local_addr().unwrap());
     let seen = Arc::new(std::sync::Mutex::new(vec![])); let s2 = seen.clone();
     tokio::spawn(bridge::serve(e.clone(), l, move |v| s2.lock().unwrap().push(v)));
-    let post = |tok: String, body: serde_json::Value| { let (c, at) = (e.client.clone(), at.clone()); async move { c.post(at).header("X-Hatak-Token", tok).body(body.to_string()).send().await.unwrap().status().as_u16() } };
+    let post = |tok: String, body: serde_json::Value| { let (c, at) = (e.client.clone(), at.clone()); async move { c.post(at).header("x-hatak-token", tok).body(body.to_string()).send().await.unwrap().status().as_u16() } };
     let tok = e.settings().token;
     let file = serde_json::json!({"url": w.url("fast/e.bin"), "capture": true});
     assert_eq!(post("nope".into(), file.clone()).await, 401);

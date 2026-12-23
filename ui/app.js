@@ -14,7 +14,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const busy = j => j.status !== 'done';
 const tests = { all: () => true, active: busy, done: j => !busy(j), video: j => j.kind === 'video', file: j => j.kind === 'file' };
 const blanks = {
-  all: ['Nothing here yet', 'Paste a link above. Hatak works out whether it is a video or a file.'],
+  all: ['Nothing here yet', 'Paste a link above. hatak works out whether it is a video or a file.'],
   active: ['Nothing in progress', 'New downloads show up here while they run.'],
   done: ['No finished downloads', 'Files stay on your Mac even if you clear them from this list.'],
   video: ['No videos yet', 'Paste the address of a page that has a video on it.'],

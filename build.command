@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click to build Hatak.app in this folder. Safe to run again after changes.
+# Double-click to build hatak.app in this folder. Safe to run again after changes.
 set -euo pipefail
 cd "$(dirname "$0")"
 exec > >(tee build.log) 2>&1
@@ -29,13 +29,13 @@ if [ ! -x tools/yt-dlp ]; then
   chmod +x tools/yt-dlp.tmp; mv tools/yt-dlp.tmp tools/yt-dlp
 fi
 
-echo "Building Hatak (the first time takes a few minutes)"
+echo "Building hatak (the first time takes a few minutes)"
 rust=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)
 rustup toolchain install "$rust" --profile minimal --no-self-update
 export PATH="$(dirname "$(rustup which --toolchain "$rust" cargo)"):$PATH"
 cargo build --release --locked --bin hatak
 
-app=target/Hatak.app
+app=target/hatak.app
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp target/release/hatak "$app/Contents/MacOS/hatak"
 cp tools/ffmpeg tools/yt-dlp "$app/Contents/Resources/"
@@ -49,8 +49,8 @@ cat > "$app/Contents/Info.plist" <<'P'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleName</key><string>Hatak</string>
-<key>CFBundleDisplayName</key><string>Hatak</string>
+<key>CFBundleName</key><string>hatak</string>
+<key>CFBundleDisplayName</key><string>hatak</string>
 <key>CFBundleIdentifier</key><string>dev.denmarkamanodaya.hatak</string>
 <key>CFBundleExecutable</key><string>hatak</string>
 <key>CFBundleIconFile</key><string>icon</string>
@@ -64,9 +64,9 @@ P
 codesign --force -s - "$app/Contents/Resources/ffmpeg"
 codesign --force -s - "$app"
 codesign --verify "$app"
-osascript -e 'quit app "Hatak"' >/dev/null 2>&1 || true
-rm -rf Hatak.app; mv "$app" Hatak.app
+osascript -e 'quit app "hatak"' >/dev/null 2>&1 || true
+rm -rf hatak.app; mv "$app" hatak.app
 dest=/Applications; [ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
-rm -rf "$dest/Hatak.app"; ditto Hatak.app "$dest/Hatak.app"
-echo; echo "Done. Hatak is installed in $dest. Opening it now."
-open "$dest/Hatak.app"
+rm -rf "$dest/hatak.app"; ditto hatak.app "$dest/hatak.app"
+echo; echo "Done. hatak is installed in $dest. Opening it now."
+open "$dest/hatak.app"

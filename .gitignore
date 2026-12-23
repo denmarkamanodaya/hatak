@@ -1,6 +1,6 @@
 /target
 /tools
-/Hatak.app
+/hatak.app
 .DS_Store
 /build.log
 /gen/schemas

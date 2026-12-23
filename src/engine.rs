@@ -119,7 +119,7 @@ impl Engine {
             j.speed = 0.0;
         }
         let client = reqwest::Client::builder()
-            .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Hatak/0.1")
+            .user_agent("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) hatak/0.1")
             .connect_timeout(Duration::from_secs(20))
             .read_timeout(Duration::from_secs(45))
             .build().expect("http client");
