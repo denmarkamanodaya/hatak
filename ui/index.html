@@ -6,33 +6,86 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<svg hidden>
+<symbol id="i-add" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/></symbol>
+<symbol id="i-several" viewBox="0 0 16 16"><path d="M2 4h9M2 8h6M2 12h6M12 8v6M9 11h6"/></symbol>
+<symbol id="i-resume" viewBox="0 0 16 16"><path d="M4 2.5v11L13 8z"/></symbol>
+<symbol id="i-pause" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></symbol>
+<symbol id="i-remove" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
+<symbol id="i-find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+<symbol id="i-all" viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M2 11v3h12v-3"/></symbol>
+<symbol id="i-active" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+<symbol id="i-hold" viewBox="0 0 16 16"><path d="M8 2l6.5 12h-13zM8 6.5v3.5M8 12v.1"/></symbol>
+<symbol id="i-done" viewBox="0 0 16 16"><path d="M2.5 8.5L6 12l7.5-8"/></symbol>
+<symbol id="i-Video" viewBox="0 0 16 16"><path d="M1.5 3.5h13v9h-13zM6.5 6v4L10 8z"/></symbol>
+<symbol id="i-Music" viewBox="0 0 16 16"><path d="M6 12V3l7-1v9"/><circle cx="4.5" cy="12" r="1.7"/><circle cx="11.5" cy="11" r="1.7"/></symbol>
+<symbol id="i-Documents" viewBox="0 0 16 16"><path d="M3 1.5h6.5L13 5v9.5H3zM5.5 8h5M5.5 11h5"/></symbol>
+<symbol id="i-Apps" viewBox="0 0 16 16"><path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/></symbol>
+<symbol id="i-Other" viewBox="0 0 16 16"><path d="M3 1.5h6.5L13 5v9.5H3zM9 2v3.5h3.5"/></symbol>
+<symbol id="i-settings" viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></symbol>
+</svg>
 <nav aria-label="Lists">
-  <div class="mark">hatak</div>
-  <button data-view="all">All <span></span></button>
-  <button data-view="active">In progress <span></span></button>
-  <button data-view="hold">Needs OK <span></span></button>
-  <button data-view="done">Finished <span></span></button>
-  <hr>
-  <button data-view="video">Video and audio <span></span></button>
-  <button data-view="file">Files <span></span></button>
+  <div class="lights" data-tauri-drag-region></div>
+  <h2>Downloads</h2>
+  <button data-view="all"><svg aria-hidden="true"><use href="#i-all"/></svg>All<span></span></button>
+  <button data-view="active"><svg aria-hidden="true"><use href="#i-active"/></svg>In progress<span></span></button>
+  <button data-view="hold"><svg aria-hidden="true"><use href="#i-hold"/></svg>Needs OK<span></span></button>
+  <button data-view="done"><svg aria-hidden="true"><use href="#i-done"/></svg>Finished<span></span></button>
+  <h2>Categories</h2>
+  <button data-view="Video"><svg aria-hidden="true"><use href="#i-Video"/></svg>Video<span></span></button>
+  <button data-view="Music"><svg aria-hidden="true"><use href="#i-Music"/></svg>Music<span></span></button>
+  <button data-view="Documents"><svg aria-hidden="true"><use href="#i-Documents"/></svg>Documents<span></span></button>
+  <button data-view="Apps"><svg aria-hidden="true"><use href="#i-Apps"/></svg>Apps<span></span></button>
+  <button data-view="Other"><svg aria-hidden="true"><use href="#i-Other"/></svg>Other<span></span></button>
   <div class="push"></div>
-  <button id="openSettings">Settings</button>
+  <button id="openSettings"><svg aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
 </nav>
 <main>
-  <form id="quick" class="add">
-    <input id="link" type="text" placeholder="Paste a video, playlist or file link" aria-label="Link" autocomplete="off" spellcheck="false">
-    <button class="primary">Add</button>
-    <button type="button" id="many">Add several</button>
-  </form>
-  <div class="head">
-    <h1 id="viewTitle"></h1>
-    <button id="pauseAll">Pause all</button>
-    <button id="resumeAll">Resume all</button>
+  <div class="tools" data-tauri-drag-region>
+    <button id="new"><svg aria-hidden="true"><use href="#i-add"/></svg>Add</button>
+    <button id="many"><svg aria-hidden="true"><use href="#i-several"/></svg>Add several</button>
+    <hr>
+    <button id="tResume"><svg aria-hidden="true"><use href="#i-resume"/></svg>Resume</button>
+    <button id="tPause"><svg aria-hidden="true"><use href="#i-pause"/></svg>Pause</button>
+    <button id="tRemove"><svg aria-hidden="true"><use href="#i-remove"/></svg>Remove</button>
+    <div class="search"><svg aria-hidden="true"><use href="#i-find"/></svg><input id="search" type="text" placeholder="Search" aria-label="Search downloads" autocomplete="off" spellcheck="false"></div>
   </div>
-  <ul id="list"></ul>
-  <div id="empty"><h2></h2><p></p></div>
+  <div class="scroll" id="scroll" tabindex="0" role="grid" aria-label="Downloads" aria-multiselectable="true">
+    <table role="presentation">
+      <thead><tr id="heads" role="row"></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+  </div>
+  <div id="empty"><svg aria-hidden="true"><use href="#i-all"/></svg><h2></h2><p></p><button id="emptyAdd" class="primary">Add a link</button></div>
   <footer><span id="total" role="status"></span><span id="limit"></span></footer>
 </main>
+<div id="menu" class="menu" role="menu" hidden></div>
+
+<dialog id="detail" aria-labelledby="dTitle">
+  <form method="dialog">
+    <h2 id="dTitle"></h2>
+    <dl id="dFacts" class="facts"></dl>
+    <div id="dBar" class="bar"></div>
+    <div id="dParts" class="links"><table><thead><tr><th>Part</th><th>Downloaded</th><th>Size</th><th>State</th></tr></thead><tbody></tbody></table></div>
+    <div class="end"><button type="button" id="dAct"></button><button class="primary" autofocus>Close</button></div>
+  </form>
+</dialog>
+
+<dialog id="linkBox" aria-labelledby="linkTitle">
+  <form id="quick">
+    <h2 id="linkTitle">Add a download</h2>
+    <label>Link to a video, playlist or file<input id="link" type="text" placeholder="https://" autocomplete="off" spellcheck="false"></label>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button class="primary">Continue</button></div>
+  </form>
+</dialog>
+
+<dialog id="removeBox" aria-labelledby="removeTitle">
+  <form method="dialog">
+    <h2 id="removeTitle"></h2>
+    <p>Anything downloaded so far for an unfinished download is deleted. Finished files stay on your Mac.</p>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="removeGo" class="primary" value="yes">Remove</button></div>
+  </form>
+</dialog>
 
 <dialog id="addBox" aria-labelledby="addTitle">
   <form method="dialog">
@@ -51,7 +104,7 @@
         <label class="check"><input type="checkbox" id="own"> I own this video or have permission to save it</label>
       </div>
     </div>
-    <div class="end"><button class="plain" value="no">Cancel</button><button id="addGo" class="primary" value="yes">Download</button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="addGo" class="primary" value="yes">Download</button></div>
   </form>
 </dialog>
 
@@ -66,7 +119,7 @@
       <p class="quiet">Leave this empty and only openly licensed videos start. The rest wait in Needs OK.</p>
     </div>
     <p id="listError" class="error" role="alert"></p>
-    <div class="end"><button class="plain" value="no">Cancel</button><button id="listGo" class="primary" value="yes"></button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="listGo" class="primary" value="yes"></button></div>
   </form>
 </dialog>
 
@@ -78,7 +131,7 @@
     <label>Video quality<select id="manyQ"></select></label>
     <label class="check"><input type="checkbox" id="manyOwn"> I own any videos here or have permission to save them</label>
     <p id="manyError" class="error" role="alert"></p>
-    <div class="end"><button class="plain" value="no">Cancel</button><button id="manyGo" class="primary" value="yes">Add to queue</button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="manyGo" class="primary" value="yes">Add to queue</button></div>
   </form>
 </dialog>
 
@@ -86,7 +139,7 @@
   <form method="dialog">
     <h2 id="okTitle"></h2>
     <p>No open licence was found. Many sites don’t allow downloads without permission, even for private use.</p>
-    <div class="end"><button class="plain" value="no">Cancel</button><button id="okGo" class="primary" value="yes">I own it or have permission</button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="okGo" class="primary" value="yes">I own it or have permission</button></div>
   </form>
 </dialog>
 
@@ -95,13 +148,15 @@
     <h2 id="passTitle">Server password</h2>
     <label><span id="passFor"></span><input id="passAgain" type="password" autocomplete="off"></label>
     <p class="quiet">hatak forgets this when it closes.</p>
-    <div class="end"><button class="plain" type="button" id="passNo">Cancel</button><button id="passGo" class="primary" value="yes">Try again</button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="passGo" class="primary" value="yes">Try again</button></div>
   </form>
 </dialog>
 
 <dialog id="setBox" aria-labelledby="setTitle">
   <form method="dialog">
     <h2 id="setTitle">Settings</h2>
+    <div id="tabs" class="tabs" role="tablist" aria-label="Settings"><button type="button" role="tab" id="tab0" aria-controls="pane0">General</button><button type="button" role="tab" id="tab1" aria-controls="pane1">Schedule</button><button type="button" role="tab" id="tab2" aria-controls="pane2">Chrome</button><button type="button" role="tab" id="tab3" aria-controls="pane3">Video tool</button></div>
+    <div class="pane" role="tabpanel" id="pane0" aria-labelledby="tab0">
     <div class="row"><span class="quiet">Save in</span><span id="setDir" class="path"></span><button type="button" id="setPick">Change</button></div>
     <label class="check"><input type="checkbox" id="sSort"> Sort finished files into Video, Music, Documents and Apps</label>
     <div class="grid">
@@ -110,20 +165,26 @@
       <label>Speed limit, KB/s<input type="number" id="sLim" min="0"></label>
     </div>
     <p class="quiet">Set the speed limit to 0 for full speed.</p>
-    <h3>Schedule</h3>
+    </div>
+    <div class="pane" role="tabpanel" id="pane1" aria-labelledby="tab1">
     <label class="check"><input type="checkbox" id="sOn"> Only download at set hours</label>
     <div class="grid two"><label>Start<input type="time" id="sStart"></label><label>Stop<input type="time" id="sEnd"></label></div>
     <div id="days" class="days" role="group" aria-label="Days"></div>
     <p class="quiet">hatak must be open and the Mac awake at the start time. It keeps the Mac awake while it downloads, unless you close the lid.</p>
-    <h3>Chrome button</h3>
+    </div>
+    <div class="pane" role="tabpanel" id="pane2" aria-labelledby="tab2">
     <p class="quiet">Paste this pairing code into the hatak extension. Keep it private.</p>
     <div class="row"><code id="token"></code><button type="button" id="copy">Copy</button></div>
-    <h3>Video tool</h3>
+    </div>
+    <div class="pane" role="tabpanel" id="pane3" aria-labelledby="tab3">
     <div class="row"><span id="ver" class="path">yt-dlp</span><button type="button" id="upd">Update</button></div>
+    </div>
     <p id="setError" class="error" role="alert"></p>
-    <div class="end"><button class="plain" value="no">Cancel</button><button id="setGo" class="primary" value="yes">Save</button></div>
+    <div class="end"><button type="button" class="cancel">Cancel</button><button id="setGo" class="primary" value="yes">Save</button></div>
   </form>
 </dialog>
 <script src="app.js"></script>
+<script src="table.js"></script>
+<script src="detail.js"></script>
 </body>
 </html>
