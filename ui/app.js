@@ -1,7 +1,7 @@
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const $ = id => document.getElementById(id);
-let jobs = [], open = true, view = 'all', conf = null, pending = null, ticket = 0;
+let jobs = [], open = true, conf = null, pending = null, ticket = 0;
 
 const size = n => {
   if (n == null) return '';
@@ -9,27 +9,16 @@ const size = n => {
   while (n >= 1000 && i < 4) { n /= 1000; i++; }
   return `${i && n < 100 ? n.toFixed(1) : Math.round(n)} ${u[i]}`;
 };
-const time = s => s == null ? '' : s < 60 ? `${s}s left` : s < 3600 ? `${Math.ceil(s / 60)} min left` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min left`;
+const time = s => s == null ? '' : s < 60 ? `${s}s` : s < 3600 ? `${Math.ceil(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const clock = s => s ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : '';
 const dots = (...a) => a.filter(Boolean).join('  ·  ');
-const names = { all: 'All downloads', active: 'In progress', hold: 'Needs OK', done: 'Finished', video: 'Video and audio', file: 'Files' };
-const tests = { all: () => true, active: j => !['done', 'hold'].includes(j.status), hold: j => j.status === 'hold', done: j => j.status === 'done', video: j => j.kind === 'video', file: j => j.kind === 'file' };
-const blanks = {
-  all: ['Nothing here yet', 'Paste a link above. hatak works out whether it is a video, a playlist or a file.'],
-  active: ['Nothing in progress', 'New downloads show up here while they run.'],
-  hold: ['Nothing to confirm', 'Videos without an open licence wait here until you say you may save them.'],
-  done: ['No finished downloads', 'Files stay on your Mac even if you clear them from this list.'],
-  video: ['No videos yet', 'Paste the address of a page that has a video on it.'],
-  file: ['No files yet', 'Paste a direct link to a file, or send one from Chrome.'],
-};
-
 function info(j) {
   const got = j.total ? `${size(j.done)} of ${size(j.total)}` : j.done ? size(j.done) : '';
   const parts = {
     queued: [j.note || (open || j.now ? 'Waiting' : 'Waiting for the scheduled hours'), got],
     hold: [j.note],
-    running: [j.note, got, j.speed > 1 ? `${size(j.speed)}/s` : '', time(j.eta), licence(j)],
+    running: [j.note, got, j.speed > 1 ? `${size(j.speed)}/s` : '', j.eta != null && `${time(j.eta)} left`, licence(j)],
     paused: ['Paused', got, j.note],
     done: [size(j.total), licence(j), j.note],
     error: [j.note || 'Something went wrong'],
@@ -39,42 +28,24 @@ function info(j) {
 
 const licence = j => j.rights?.kind === 'open' ? 'Open licence' : '';
 
-const rows = new Map();
-function row(j) {
-  let r = rows.get(j.id);
-  if (!r) {
-    const li = el('li');
-    r = { li, name: el('div', 'name'), info: el('div', 'info'), acts: el('div', 'acts'), bar: el('div', 'bar'), status: '' };
-    li.append(r.name, r.acts, r.info, r.bar);
-    rows.set(j.id, r);
-  }
-  if (r.name.textContent !== j.title) { r.name.textContent = j.title; r.name.title = j.url; }
-  const t = info(j); if (r.info.textContent !== t) r.info.textContent = t;
-  r.info.classList.toggle('bad', j.status === 'error');
-  const early = j.status === 'queued' && (j.next_try || !open && !j.now);
-  const state = [j.status, early, j.locked].join();
-  if (r.status !== state) {
-    r.status = state; r.li.className = j.status;
-    const b = (label, fn, cls = '') => { const x = el('button', cls, label); x.setAttribute('aria-label', `${label}: ${j.title}`); x.onclick = () => fn().then(refresh, say); return x; };
-    const act = what => () => invoke('act', { id: j.id, what });
-    const show = open => () => invoke('show', { id: j.id, open });
-    const list = j.status === 'done' ? [b('Open', show(true)), b('Show in Finder', show(false))]
-      : j.status === 'hold' ? [b('Confirm rights', async () => confirmRights(j))]
-      : j.locked ? [b('Enter password', async () => askPassword(j))]
-      : early ? [b('Start now', act('now')), b('Pause', act('pause'))]
-      : j.status === 'running' || j.status === 'queued' ? [b('Pause', act('pause'))]
-      : [b(j.status === 'error' ? 'Try again' : 'Resume', act('resume'))];
-    r.acts.replaceChildren(...list, b(j.status === 'done' ? 'Clear' : 'Remove', act('remove'), 'plain'));
-  }
-  r.bar.hidden = ['done', 'hold'].includes(j.status) || j.status !== 'running' && !j.done;
-  if (!r.bar.hidden) paint(r.bar, j);
-  return r.li;
+const act = (id, what) => invoke('act', { id, what }).then(refresh, say);
+/// What can be done with a download, most useful first. The menu and the details box both use this list.
+function actions(j) {
+  const go = what => () => act(j.id, what);
+  const show = open => () => invoke('show', { id: j.id, open }).catch(say);
+  if (j.status === 'done') return [['Open', show(true)], ['Show in Finder', show(false)]];
+  if (j.status === 'hold') return [['Confirm rights', () => confirmRights(j)]];
+  if (j.locked) return [['Enter password', () => askPassword(j)]];
+  if (j.status === 'queued' && (j.next_try || !open && !j.now)) return [['Start now', go('now')], ['Pause', go('pause')]];
+  if (j.status === 'running' || j.status === 'queued') return [['Pause', go('pause')]];
+  return [[j.status === 'error' ? 'Try again' : 'Resume', go('resume')]];
 }
-function paint(bar, j) {
+// Draws a progress bar. `segs` are the parts of a split file; leave them out for one plain bar.
+function paint(bar, j, segs = []) {
   const wait = j.status === 'running' && !j.total;
   bar.classList.toggle('wait', wait);
-  const pieces = wait ? [[0, .22]] : !j.total ? [] : j.segs.length ? j.segs.map(s => [s.start / j.total, s.done / j.total]) : [[0, Math.min(1, j.done / j.total)]];
-  const marks = !wait && j.total ? j.segs.filter(s => s.start) : [];
+  const pieces = wait ? [[0, .22]] : !j.total ? [] : segs.length ? segs.map(s => [s.start / j.total, s.done / j.total]) : [[0, Math.min(1, j.done / j.total)]];
+  const marks = !wait && j.total ? segs.filter(s => s.start) : [];
   while (bar.children.length > pieces.length + marks.length) bar.lastChild.remove();
   const at = (i, tag) => { let c = bar.children[i]; if (!c || c.localName !== tag) { const n = el(tag); c ? c.replaceWith(n) : bar.append(n); c = n; } return c; };
   pieces.forEach(([l, w], i) => { const c = at(i, 'i'); c.style.left = l * 100 + '%'; c.style.width = w * 100 + '%'; });
@@ -82,22 +53,10 @@ function paint(bar, j) {
 }
 
 function draw() {
-  $('viewTitle').textContent = names[view];
-  const show = jobs.filter(tests[view]).reverse();
-  for (const id of rows.keys()) if (!jobs.some(j => j.id === id)) rows.delete(id);
-  const want = show.map(row), list = $('list');
-  if (want.length !== list.children.length || want.some((w, i) => w !== list.children[i])) list.replaceChildren(...want);
-  list.hidden = !show.length; $('empty').hidden = !!show.length;
-  if (!show.length) { $('empty').children[0].textContent = blanks[view][0]; $('empty').children[1].textContent = blanks[view][1]; }
-  document.querySelectorAll('nav [data-view]').forEach(b => {
-    b.children[0].textContent = jobs.filter(tests[b.dataset.view]).length || '';
-    b.dataset.view === view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
-  });
+  drawTable(); drawDetail();
   const run = jobs.filter(j => j.status === 'running');
   const sum = run.reduce((a, j) => a + j.speed, 0);
   if (!said) $('total').textContent = run.length ? `${run.length} downloading at ${size(sum)}/s` : 'Idle';
-  $('pauseAll').disabled = !jobs.some(j => j.status === 'running' || j.status === 'queued');
-  $('resumeAll').disabled = !jobs.some(j => j.status === 'paused' || j.status === 'error');
 }
 let said = 0;
 function say(m) { $('total').textContent = String(m); clearTimeout(said); said = setTimeout(() => { said = 0; draw(); }, 5000); }
@@ -183,12 +142,26 @@ function askPassword(j) {
   $('passGo').onclick = () => { invoke('unlock', { id: j.id, password: $('passAgain').value }).then(refresh, say); $('passAgain').value = ''; };
   $('passBox').showModal(); $('passAgain').focus();
 }
-$('passNo').onclick = () => $('passBox').close();
+document.querySelectorAll('.cancel').forEach(b => b.onclick = () => b.closest('dialog').close());
 $('own').onchange = () => { $('addGo').disabled = pending.needs && !$('own').checked; };
 
 const pick = async from => (await invoke('plugin:dialog|open', { options: { directory: true, defaultPath: from } })) || from;
 
-$('quick').onsubmit = e => { e.preventDefault(); begin($('link').value); };
+function askLink(text) {
+  if (text != null) $('link').value = text;
+  $('linkBox').showModal(); $('link').focus(); $('link').select();
+}
+$('new').onclick = $('emptyAdd').onclick = () => askLink();
+$('quick').onsubmit = e => { e.preventDefault(); if (!$('link').value.trim()) return; $('linkBox').close(); begin($('link').value); };
+// Paste anywhere in the window. WebKit only sends the paste when beforepaste is handled.
+const typing = () => document.querySelector('dialog[open]') || document.activeElement.matches('input, textarea');
+document.addEventListener('beforepaste', e => { if (!typing()) e.preventDefault(); });
+document.addEventListener('paste', e => {
+  if (typing()) return;
+  e.preventDefault();
+  const text = e.clipboardData.getData('text/plain').trim();
+  if (/\s/.test(text)) askMany(text); else askLink(text);
+});
 $('addPick').onclick = async () => { const from = pending.dir || conf.dir, to = await pick(from); if (to !== from) pending.dir = to; $('addDir').textContent = to; };
 $('addGo').onclick = async e => {
   e.preventDefault();
@@ -206,7 +179,8 @@ const tally = async () => {
   catch (x) { $('manyCount').textContent = ''; $('manyError').textContent = String(x); }
 };
 $('links').oninput = tally;
-$('many').onclick = () => { options($('manyQ')); $('manyOwn').checked = false; tally(); $('manyBox').showModal(); $('links').focus(); };
+const askMany = text => { if (text != null) $('links').value = text; options($('manyQ')); $('manyOwn').checked = false; tally(); $('manyBox').showModal(); $('links').focus(); };
+$('many').onclick = () => askMany();
 $('manyGo').onclick = async e => {
   e.preventDefault();
   try {
@@ -217,9 +191,16 @@ $('manyGo').onclick = async e => {
     await tally(); $('manyError').textContent = 'These aren’t links hatak can use, so they weren’t added.';
   } catch (x) { $('manyError').textContent = String(x); }
 };
-$('pauseAll').onclick = async () => { for (const j of jobs) if (j.status === 'running' || j.status === 'queued') await invoke('act', { id: j.id, what: 'pause' }); refresh(); };
-$('resumeAll').onclick = async () => { for (const j of jobs) if (j.status === 'paused' || j.status === 'error') await invoke('act', { id: j.id, what: 'resume' }); refresh(); };
-document.querySelectorAll('nav [data-view]').forEach(b => b.onclick = () => { view = b.dataset.view; draw(); });
+const pauseAll = async () => { for (const j of jobs) if (j.status === 'running' || j.status === 'queued') await invoke('act', { id: j.id, what: 'pause' }); refresh(); };
+const resumeAll = async () => { for (const j of jobs) if (j.status === 'paused' || j.status === 'error') await invoke('act', { id: j.id, what: 'resume' }); refresh(); };
+
+// Settings tabs
+const tabs = [...$('tabs').children];
+const tab = n => tabs.forEach((b, i) => { b.setAttribute('aria-selected', i === n); b.tabIndex = i === n ? 0 : -1; $(`pane${i}`).hidden = i !== n; });
+tabs.forEach((b, i) => {
+  b.onclick = () => tab(i);
+  b.onkeydown = e => { const to = i + ({ ArrowRight: 1, ArrowLeft: -1 }[e.key] || 0); if (to !== i && tabs[to]) { tab(to); tabs[to].focus(); } };
+});
 
 let newDir;
 const version = async () => { $('ver').textContent = `yt-dlp ${await invoke('tool_version')}`; };
@@ -232,7 +213,7 @@ $('openSettings').onclick = () => {
   $('sSort').checked = conf.sort; $('sOn').checked = w.on; $('sStart').value = hhmm(w.start); $('sEnd').value = hhmm(w.end);
   [...$('days').children].forEach((b, i) => b.setAttribute('aria-pressed', w.days[i]));
   newDir = conf.dir; $('setDir').textContent = newDir; $('sMax').value = conf.max_active; $('sCon').value = conf.connections; $('sLim').value = conf.limit_kb;
-  $('token').textContent = conf.token; $('setError').textContent = ''; $('copy').textContent = 'Copy'; $('setBox').showModal(); version();
+  $('token').textContent = conf.token; $('setError').textContent = ''; $('copy').textContent = 'Copy'; tab(0); $('setBox').showModal(); version();
 };
 $('setPick').onclick = async () => { newDir = await pick(newDir); $('setDir').textContent = newDir; };
 $('copy').onclick = () => {
@@ -257,8 +238,9 @@ const limit = () => {
     w.on && (picked.length ? `Schedule ${hhmm(w.start)} to ${hhmm(w.end)}, ${picked.length === 7 ? 'every day' : picked.join(' ')}` : 'Schedule has no days, so nothing starts by itself'));
 };
 
-(async () => {
+// The other scripts load after this one, so wait for them.
+addEventListener('DOMContentLoaded', async () => {
   conf = await invoke('settings'); limit();
   await listen('link', e => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); begin(e.payload.url, e.payload.referer); });
-  await refresh(); setInterval(refresh, 500); $('link').focus();
-})();
+  await refresh(); setInterval(refresh, 500);
+});

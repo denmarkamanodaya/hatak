@@ -1,7 +1,7 @@
-# Draws the app icon: a square-cut ink arrow pulled down onto a line, on the portfolio's off-white.
+# Draws the app icon: a square-cut white arrow pulled down onto a line, on the app's blue.
 # Needs Pillow. macOS rounds app icons, so that one is drawn rounded; the Chrome ones are square.
 from PIL import Image, ImageDraw
-S = 1024; PAPER = (246, 245, 241, 255); INK = (10, 10, 10, 255)
+S = 1024; PAPER = (10, 100, 216, 255); INK = (255, 255, 255, 255)
 def draw(pad, radius, zoom):
     k = 2; im = Image.new("RGBA", (S*k, S*k), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
     d.rounded_rectangle([pad*k, pad*k, (S-pad)*k, (S-pad)*k], radius=radius*k, fill=PAPER)

@@ -1,4 +1,5 @@
 //! Decisions with no network or disk in them: rights, schedule, sorting and numbered links.
+use crate::engine::Kind;
 use serde::{Deserialize, Serialize};
 
 /// Most links one batch or playlist can add.
@@ -45,6 +46,16 @@ pub fn folder(name: &str) -> Option<&'static str> {
         "dmg" | "pkg" => "Apps",
         _ => return None,
     })
+}
+
+/// The list a download shows under in the window. A video goes by what was asked for,
+/// because its title has no file extension until it finishes.
+pub fn category(kind: Kind, quality: &str, title: &str) -> &'static str {
+    match kind {
+        Kind::Video if matches!(quality, "mp3" | "m4a") => "Music",
+        Kind::Video => "Video",
+        Kind::File | Kind::Auto => folder(title).unwrap_or("Other"),
+    }
 }
 
 /// The site a link belongs to, for running one video at a time per site.
@@ -126,5 +137,15 @@ mod tests {
         assert_eq!(folder("a.dmg"), Some("Apps"));
         assert_eq!(folder("a.zip"), None);
         assert_eq!(folder("noext"), None);
+    }
+
+    #[test]
+    fn downloads_are_listed_by_category() {
+        assert_eq!(category(Kind::File, "best", "a.pdf"), "Documents");
+        assert_eq!(category(Kind::File, "best", "a.zip"), "Other");
+        assert_eq!(category(Kind::Auto, "best", "a.dmg"), "Apps");
+        assert_eq!(category(Kind::Video, "best", "Studio walkthrough"), "Video");
+        assert_eq!(category(Kind::Video, "1080", "Notes on readme.md"), "Video");
+        assert_eq!(category(Kind::Video, "mp3", "Studio walkthrough"), "Music");
     }
 }

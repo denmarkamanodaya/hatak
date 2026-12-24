@@ -3,11 +3,11 @@
 <p align="center">A download manager for Mac. Paste a link and it saves the file, video or playlist.<br><em>Hatak</em> is Filipino for "pull".</p>
 
 <p align="center">
-  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-0a0a0a?style=flat-square"></a>
-  <img alt="macOS on Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-0a0a0a?style=flat-square&logo=apple&logoColor=white">
-  <img alt="Rust" src="https://img.shields.io/badge/Rust-0a0a0a?style=flat-square&logo=rust&logoColor=white">
-  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-0a0a0a?style=flat-square&logo=tauri&logoColor=white">
-  <img alt="Last commit" src="https://img.shields.io/github/last-commit/denmarkamanodaya/hatak?style=flat-square&color=0a0a0a">
+  <a href="LICENSE"><img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-0a64d8?style=flat-square"></a>
+  <img alt="macOS on Apple silicon" src="https://img.shields.io/badge/macOS-Apple%20silicon-0a64d8?style=flat-square&logo=apple&logoColor=white">
+  <img alt="Rust" src="https://img.shields.io/badge/Rust-0a64d8?style=flat-square&logo=rust&logoColor=white">
+  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-0a64d8?style=flat-square&logo=tauri&logoColor=white">
+  <img alt="Last commit" src="https://img.shields.io/github/last-commit/denmarkamanodaya/hatak?style=flat-square&color=0a64d8">
 </p>
 
 ![The hatak window with downloads running, paused, finished and waiting for confirmation](docs/screenshots/downloads.png)
@@ -18,6 +18,7 @@
 
 | | |
 |---|---|
+| **One clear list** | Sort, search and select many at once. Right-click for every action, double-click for the details of each part |
 | **Fast files** | Splits a file over up to 16 connections, resumes after a pause or restart, and can check a SHA-256 checksum |
 | **Videos and playlists** | Pick the quality, subtitles or audio only. Tick the playlist items you want |
 | **Rights check** | A video starts by itself only when the site names an open licence. Any other waits for you to confirm |
@@ -72,7 +73,9 @@ These show the app's own interface with sample data.
 |---|---|
 | ![A video without an open licence, with the download button off until rights are confirmed](docs/screenshots/rights.png) | ![Choosing videos from a playlist](docs/screenshots/playlist.png) |
 
-![Settings with the schedule turned on](docs/screenshots/settings.png)
+| Details | Settings |
+|---|---|
+| ![One download with its parts and progress](docs/screenshots/details.png) | ![Settings with the schedule turned on](docs/screenshots/settings.png) |
 
 ## More
 
@@ -132,4 +135,4 @@ Run `build.command` once first to get the tools. Without the two variables, the 
 
 ## Licence
 
-The code is [MIT](LICENSE). Barlow Condensed and Roboto are under the [SIL Open Font License](ui/fonts). [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org) aren't part of this repository and have their own licences. If you pass on a built app, it contains FFmpeg, so its licence terms apply to you.
+The code is [MIT](LICENSE). [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org) aren't part of this repository and have their own licences. If you pass on a built app, it contains FFmpeg, so its licence terms apply to you.

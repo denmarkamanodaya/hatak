@@ -8,7 +8,12 @@ type E<'a> = State<'a, Arc<Engine>>;
 #[tauri::command]
 async fn snapshot(e: E<'_>) -> Result<Value, String> {
     let (day, minute) = rules::local_now();
-    Ok(json!({"jobs": e.jobs(), "open": e.settings().schedule.open(day, minute)}))
+    let jobs: Vec<Value> = e.jobs().iter().map(|j| {
+        let mut v = json!(j);
+        v["category"] = rules::category(j.kind, &j.quality, &j.title).into();
+        v
+    }).collect();
+    Ok(json!({"jobs": jobs, "open": e.settings().schedule.open(day, minute)}))
 }
 #[tauri::command]
 async fn settings(e: E<'_>) -> Result<Settings, String> { Ok(e.settings()) }

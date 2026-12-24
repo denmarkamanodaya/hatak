@@ -1,59 +1,111 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><title>hatak mock (sample data)</title><link rel="stylesheet" href="style.css">
-<nav aria-label="Lists"><div class="mark">hatak</div>
-<button data-v="all">All <span>7</span></button><button data-v="active">In progress <span>4</span></button><button data-v="hold">Needs OK <span>2</span></button><button data-v="done">Finished <span>1</span></button><hr>
-<button data-v="video">Video and audio <span>5</span></button><button data-v="file">Files <span>2</span></button><div class="push"></div><button data-d="set">Settings</button></nav>
-<main><div class="add"><input placeholder="Paste a video, playlist or file link" aria-label="Link"><button class="primary" data-d="add">Add</button><button data-d="many">Add several</button><button data-d="play">Playlist</button></div>
-<div class="head"><h1></h1><button>Pause all</button><button>Resume all</button></div>
-<ul id="list"></ul><div id="empty" hidden><h2>Nothing here yet</h2><p>Paste a link above. hatak works out whether it is a video, a playlist or a file.</p></div>
-<footer><span>2 downloading at 30.3 MB/s</span><span>Schedule 01:00 to 06:00, every day</span></footer></main>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>hatak mock (sample data)</title><link rel="stylesheet" href="../ui/style.css">
+<style>.lights{display:flex;gap:8px;align-items:center;padding-left:18px}.lights i{width:12px;height:12px;border-radius:50%}</style>
+<svg hidden>
+<symbol id="add" viewBox="0 0 16 16"><path d="M8 2v12M2 8h12"/></symbol>
+<symbol id="several" viewBox="0 0 16 16"><path d="M2 4h9M2 8h6M2 12h6M12 8v6M9 11h6"/></symbol>
+<symbol id="resume" viewBox="0 0 16 16"><path d="M4 2.5v11L13 8z"/></symbol>
+<symbol id="pause" viewBox="0 0 16 16"><path d="M5 3v10M11 3v10"/></symbol>
+<symbol id="remove" viewBox="0 0 16 16"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9"/></symbol>
+<symbol id="find" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></symbol>
+<symbol id="all" viewBox="0 0 16 16"><path d="M8 2v8M4.5 7L8 10.5 11.5 7M2 11v3h12v-3"/></symbol>
+<symbol id="active" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/></symbol>
+<symbol id="hold" viewBox="0 0 16 16"><path d="M8 2l6.5 12h-13zM8 6.5v3.5M8 12v.1"/></symbol>
+<symbol id="done" viewBox="0 0 16 16"><path d="M2.5 8.5L6 12l7.5-8"/></symbol>
+<symbol id="Video" viewBox="0 0 16 16"><path d="M1.5 3.5h13v9h-13zM6.5 6v4L10 8z"/></symbol>
+<symbol id="Music" viewBox="0 0 16 16"><path d="M6 12V3l7-1v9"/><circle cx="4.5" cy="12" r="1.7"/><circle cx="11.5" cy="11" r="1.7"/></symbol>
+<symbol id="Documents" viewBox="0 0 16 16"><path d="M3 1.5h6.5L13 5v9.5H3zM5.5 8h5M5.5 11h5"/></symbol>
+<symbol id="Apps" viewBox="0 0 16 16"><path d="M8 1.5l6 3v7l-6 3-6-3v-7zM2 4.5l6 3 6-3M8 7.5v7"/></symbol>
+<symbol id="Other" viewBox="0 0 16 16"><path d="M3 1.5h6.5L13 5v9.5H3zM9 2v3.5h3.5"/></symbol>
+<symbol id="settings" viewBox="0 0 16 16"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.8"/><circle cx="6" cy="11.5" r="1.8"/></symbol>
+</svg>
+<nav aria-label="Lists"><div class="lights"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+<h2>Downloads</h2><div id="n1" style="display:contents"></div><h2>Categories</h2><div id="n2" style="display:contents"></div>
+<div class="push"></div><button data-d="set"><svg><use href="#settings"/></svg>Settings</button></nav>
+<main><div class="tools">
+<button data-d="add"><svg><use href="#add"/></svg>Add</button><button data-d="many"><svg><use href="#several"/></svg>Add several</button><hr>
+<button id="tR"><svg><use href="#resume"/></svg>Resume</button><button id="tP"><svg><use href="#pause"/></svg>Pause</button><button id="tX"><svg><use href="#remove"/></svg>Remove</button>
+<div class="search"><svg><use href="#find"/></svg><input id="q" placeholder="Search" aria-label="Search downloads"></div></div>
+<div class="scroll" id="wrap"><table><thead><tr id="head"></tr></thead><tbody id="list"></tbody></table></div>
+<div id="empty" hidden><svg><use href="#all"/></svg><h2>Nothing here yet</h2><p>Add a link. hatak works out whether it is a video, a playlist or a file.</p><button class="primary" data-d="add">Add a link</button></div>
+<footer><span id="total">2 downloading at 30.3 MB/s</span><span>Schedule 01:00 to 06:00, every day</span></footer></main>
+<div class="menu" id="menu" role="menu" hidden></div>
 
-<dialog id="add"><form method="dialog"><h2>Studio walkthrough, part 2</h2><p class="quiet">Vimeo · 14:32</p>
-<label>Quality<select><option>Best available<option>2160p (4K)<option>1080p<option>720p<option>Audio only, MP3</select></label>
+<dialog id="detail"><form method="dialog"><h2 id="dT"></h2><dl class="facts" id="dF"></dl><div class="bar" id="dB"></div><div class="links" id="dL"></div>
+<div class="end"><button id="dP" type="button">Pause</button><button class="primary">Close</button></div></form></dialog>
+<dialog id="add_"><form method="dialog"><h2>Add a download</h2><label>Link to a video, playlist or file<input placeholder="https://" value="https://vimeo.com/76979871"></label><div class="end"><button>Cancel</button><button class="primary" type="button" id="next">Continue</button></div></form></dialog>
+<dialog id="check_"><form method="dialog"><h2>Studio walkthrough, part 2</h2><p class="quiet">Vimeo  ·  14:32</p>
+<label>Quality<select><option>Best available<option>2160p (4K)<option>1080p<option>Audio only, MP3</select></label>
 <label class="check"><input type="checkbox"> Include subtitles (English, Filipino)</label>
-<div class="row"><span class="quiet">Save in</span><span class="path">Downloads / Video</span><button type="button">Change</button></div>
+<div class="row"><span class="quiet">Save in</span><span class="path">/Users/you/Downloads</span><button type="button">Change</button></div>
 <div class="rights"><b>No open licence found</b><p class="quiet">Many sites don’t allow downloads without permission, even for private use.</p><label class="check"><input type="checkbox" id="ok"> I own this video or have permission to save it</label></div>
-<div class="end"><button class="plain">Cancel</button><button class="primary" id="go" disabled>Download</button></div></form></dialog>
-
-<dialog id="many"><form method="dialog"><h2>Add several links</h2><label>One link per line. Use [01-50] for numbered files.<textarea rows="6">https://example.org/scans/page[01-50].tif
-https://example.org/notes.pdf</textarea></label><p class="quiet">51 downloads</p>
-<label>Video quality<select><option>Best available<option>1080p</select></label><label class="check"><input type="checkbox"> I own any videos here or have permission to save them</label>
-<div class="end"><button class="plain">Cancel</button><button class="primary">Add to queue</button></div></form></dialog>
-
-<dialog id="play"><form method="dialog"><h2>Open lectures 2026</h2><p class="quiet">Playlist · 24 videos · 5 selected</p><ul class="items"></ul>
-<div class="grid" style="grid-template-columns:1fr 1fr"><label>Quality<select><option>1080p<option>Best available</select></label><button type="button">Select all</button></div>
-<div class="rights"><label class="check" style="margin:0"><input type="checkbox"> I own the selected videos or have permission to save them</label><p class="quiet">Leave this empty and only openly licensed videos start. The rest wait in Needs OK.</p></div>
-<div class="end"><button class="plain">Cancel</button><button class="primary">Add 5 videos</button></div></form></dialog>
-
-<dialog id="set"><form method="dialog"><h2>Settings</h2>
-<div class="row"><span class="quiet">Save in</span><span class="path">/Users/denmark/Downloads</span><button type="button">Change</button></div>
+<div class="end"><button>Cancel</button><button class="primary" id="go" disabled>Download</button></div></form></dialog>
+<dialog id="many_"><form method="dialog"><h2>Add several links</h2><label>One link per line. Use [01-50] for numbered files.<textarea rows="6">https://example.org/scans/page[01-50].tif
+https://example.org/notes.pdf</textarea></label><p class="quiet">51 downloads</p><label>Video quality<select><option>Best available</select></label>
+<label class="check"><input type="checkbox"> I own any videos here or have permission to save them</label><div class="end"><button>Cancel</button><button class="primary">Add to queue</button></div></form></dialog>
+<dialog id="play_"><form method="dialog"><h2>Open lectures 2026</h2><p class="quiet">Playlist  ·  24 videos  ·  5 selected</p><ul class="items" id="pl"></ul>
+<div class="grid two"><label>Quality<select><option>1080p</select></label><button type="button">Select all</button></div>
+<div class="rights"><label class="check"><input type="checkbox"> I own the selected videos or have permission to save them</label><p class="quiet">Leave this empty and only openly licensed videos start. The rest wait in Needs OK.</p></div>
+<div class="end"><button>Cancel</button><button class="primary">Add 5 videos</button></div></form></dialog>
+<dialog id="set_"><form method="dialog"><h2>Settings</h2><div class="tabs" role="tablist" id="tabs"></div>
+<div class="pane"><div class="row"><span class="quiet">Save in</span><span class="path">/Users/you/Downloads</span><button type="button">Change</button></div>
 <label class="check"><input type="checkbox" checked> Sort finished files into Video, Music, Documents and Apps</label>
-<div class="grid"><label>Downloads at once<input type="number" value="3"></label><label>Connections per file<input type="number" value="8"></label><label>Speed limit, KB/s<input type="number" value="0"></label></div>
-<h3>Schedule</h3><label class="check"><input type="checkbox" checked> Only download at set hours</label>
-<div class="grid" style="grid-template-columns:1fr 1fr"><label>Start<input type="time" value="01:00"></label><label>Stop<input type="time" value="06:00"></label></div>
-<div class="days" role="group" aria-label="Days"></div><p class="quiet">Keep hatak open and the lid up. hatak keeps the Mac awake while it downloads.</p>
-<h3>Chrome button</h3><p class="quiet">Paste this pairing code into the hatak extension. Keep it private.</p><div class="row"><code>sample-pairing-code</code><button type="button">Copy</button></div>
-<h3>Video tool</h3><div class="row"><span class="path">yt-dlp 2026.12.12</span><button type="button">Update</button></div>
-<div class="end"><button class="plain">Cancel</button><button class="primary">Save</button></div></form></dialog>
+<div class="grid"><label>Downloads at once<input type="number" value="3"></label><label>Connections per file<input type="number" value="8"></label><label>Speed limit, KB/s<input type="number" value="0"></label></div><p class="quiet">Set the speed limit to 0 for full speed.</p></div>
+<div class="pane" hidden><label class="check"><input type="checkbox" checked> Only download at set hours</label><div class="grid two"><label>Start<input type="time" value="01:00"></label><label>Stop<input type="time" value="06:00"></label></div><div class="days" id="days"></div><p class="quiet" style="margin-top:10px">hatak must be open and the Mac awake at the start time. It keeps the Mac awake while it downloads, unless you close the lid.</p></div>
+<div class="pane" hidden><p class="quiet" style="margin-top:12px">Paste this pairing code into the hatak extension. Keep it private.</p><div class="row"><code>your pairing code</code><button type="button">Copy</button></div></div>
+<div class="pane" hidden><div class="row"><span class="path">yt-dlp 2026.12.10</span><button type="button">Update</button></div></div>
+<div class="end"><button>Cancel</button><button class="primary">Save</button></div></form></dialog>
 <script>
-const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-const q=new URLSearchParams(location.search);
-const J=[
-['Sintel.mp4','video','running','412 MB of 1.2 GB  ·  18.2 MB/s  ·  44s left  ·  Creative Commons',[[0,17],[25,9],[50,14],[75,5]]],
-['ubuntu-26.04-desktop-arm64.iso','file','running','2.9 GB of 5.4 GB  ·  12.1 MB/s  ·  4 min left',[[0,12],[12.5,8],[25,11],[37.5,6],[50,9],[62.5,3],[75,4],[87.5,2]]],
-['Studio walkthrough, part 2','video','hold','No open licence found'],
-['Conference talk recording','video','hold','No open licence found'],
-['Field recording, river','video','paused','Paused  ·  31.0 MB of 88.4 MB',[[0,35]]],
-['Quarterly archive.zip','file','error','The file isn’t there any more.',[[0,20]]],
-['Big Buck Bunny.mp4','video','done','355 MB  ·  Creative Commons  ·  Saved in Video']];
-const T={all:'All downloads',active:'In progress',hold:'Needs OK',done:'Finished',video:'Video and audio',file:'Files'};
-const F={all:()=>1,active:j=>/running|paused|error/.test(j[2]),hold:j=>j[2]=='hold',done:j=>/done/.test(j[2]),video:j=>j[1]=='video',file:j=>j[1]=='file'};
-const A={running:['Pause','Remove'],hold:['Confirm rights','Remove'],paused:['Resume','Remove'],error:['Try again','Remove'],done:['Show in Finder','Clear']};
-function draw(v){$('h1').textContent=T[v];$$('nav [data-v]').forEach(b=>b.dataset.v==v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
-const s=q.get('empty')?[]:J.filter(F[v]);$('#list').hidden=!s.length;$('#empty').hidden=!!s.length;
-$('#list').innerHTML=s.map(([n,,st,i,p])=>`<li class="${st}"><div class="name">${n}</div><div class="acts">${A[st].map((a,k)=>`<button class="${k?'plain':''}">${a}</button>`).join('')}</div><div class="info ${st=='error'?'bad':''}">${i}</div>${p?`<div class="bar">${p.map(([l,w])=>`<i style="left:${l}%;width:${w}%"></i>${l?`<b style="left:${l}%"></b>`:''}`).join('')}</div>`:''}</li>`).join('')}
-$$('nav [data-v]').forEach(b=>b.onclick=()=>draw(b.dataset.v));$$('[data-d]').forEach(b=>b.onclick=()=>$('#'+b.dataset.d).showModal());
-$('#ok').onchange=e=>$('#go').disabled=!e.target.checked;
-$('.items').innerHTML=['Opening remarks','Systems that last','Notes on type','Mapping a river','Small tools','Questions','Closing panel'].map((t,i)=>`<li><label><input type="checkbox" ${i<5?'checked':''}><span class="path">${t}</span><span class="quiet">${12+i*3}:0${i}</span></label></li>`).join('');
-$('.days').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<button type="button" aria-pressed="true">${d}</button>`).join('');$$('.days button').forEach(b=>b.onclick=()=>b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true'));
-draw(q.get('v')||'all');if(q.get('d'))$('#'+q.get('d')).showModal();
+const $=i=>document.getElementById(i),svg=n=>`<svg><use href="#${n}"/></svg>`;
+const S=(...a)=>a.map((d,i)=>[i/a.length,d/a.length]);
+let J=[
+{id:1,t:'Sintel.mp4',c:'Video',z:'283 MB',s:'running',p:50,l:'8s',v:'18.2 MB/s',a:'Today',g:S(.8,.39,.51,.3)},
+{id:2,t:'ubuntu-26.04-desktop-arm64.iso',c:'Other',z:'5.4 GB',s:'running',p:54,l:'4 min',v:'12.1 MB/s',a:'Today',g:S(.92,.6,.82,.43,.68,.2,.29,.13)},
+{id:3,t:'Tears of Steel.mp4',c:'Video',z:'738 MB',s:'paused',p:36,l:'',v:'',a:'Today',g:[[0,.36]]},
+{id:4,t:'Studio walkthrough, part 2',c:'Video',z:'',s:'hold',l:'',v:'',a:'Today'},
+{id:5,t:'lecture-07-slides.pdf',c:'Documents',z:'',s:'error',l:'',v:'',a:'Yesterday'},
+{id:6,t:'Big Buck Bunny.mp4',c:'Video',z:'61.9 MB',s:'done',l:'',v:'',a:'23 Dec'},
+{id:7,t:'Field recording 12.mp3',c:'Music',z:'8.8 MB',s:'done',l:'',v:'',a:'23 Dec'},
+{id:8,t:'Field notes.pdf',c:'Documents',z:'4.2 MB',s:'done',l:'',v:'',a:'22 Dec'}];
+let view='All',sel=new Set([2]),sort=['Added',-1];
+const V=[['All','all',()=>1],['In progress','active',j=>!['done','hold'].includes(j.s)],['Needs OK','hold',j=>j.s=='hold'],['Finished','done',j=>j.s=='done']];
+const C=['Video','Music','Documents','Apps','Other'].map(c=>[c,c,j=>j.c==c]);
+const H=[['Name','name','t'],['Size','size','z'],['Status','status','s'],['Time left','left','l'],['Speed','speed','v'],['Added','added','a']];
+const bar=j=>`<div class="bar">${(j.g||[]).map(([l,w])=>`<i style="left:${l*100}%;width:${w*100}%"></i>`+(l?`<b style="left:${l*100}%"></b>`:'')).join('')}</div>`;
+const one=j=>bar({g:[[0,j.p/100]]});
+const st=j=>({running:one(j)+`<span>${j.p}%</span>`,paused:one(j)+'<span>Paused</span>',hold:'<span>Needs OK</span>',done:'<span>Finished</span>',error:'<span>The site didn’t answer</span>'})[j.s];
+function draw(){
+ for(const [box,l] of [['n1',V],['n2',C]]){$(box).innerHTML=l.map(([n,i,f])=>`<button data-v="${n}" ${n==view?'aria-current="page"':''}>${svg(i)}${n}<span>${J.filter(f).length||''}</span></button>`).join('')}
+ document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;sel.clear();draw()});
+ $('head').innerHTML=H.map(([n,c])=>`<th class="c-${c}" ${sort[0]==n?`aria-sort="${sort[1]>0?'ascending':'descending'}"`:''}><button>${n}</button></th>`).join('');
+ [...$('head').children].forEach((h,i)=>h.firstChild.onclick=()=>{sort=[H[i][0],sort[0]==H[i][0]?-sort[1]:1];draw()});
+ const k=H.find(h=>h[0]==sort[0])[2],f=[...V,...C].find(v=>v[0]==view)[2];
+ let L=J.filter(f).filter(j=>j.t.toLowerCase().includes($('q').value.toLowerCase()));
+ L.sort((a,b)=>sort[0]=='Added'?(a.id-b.id)*-sort[1]:String(a[k]).localeCompare(b[k],undefined,{numeric:true})*sort[1]);
+ $('list').innerHTML=L.map(j=>`<tr data-id="${j.id}" class="${j.s}" aria-selected="${sel.has(j.id)}"><td><div class="name">${svg(j.c)}<span>${j.t}</span></div></td><td class="num">${j.z}</td><td><div class="state">${st(j)}</div></td><td class="num">${j.l}</td><td class="num x-speed">${j.v}</td><td class="num x-added">${j.a}</td></tr>`).join('');
+ $('wrap').hidden=!L.length;$('empty').hidden=!!L.length;
+ const P=J.filter(j=>sel.has(j.id));$('tP').disabled=!P.some(j=>j.s=='running');$('tR').disabled=!P.some(j=>['paused','error'].includes(j.s));$('tX').disabled=!P.length;
+ [...$('list').children].forEach(r=>{const id=+r.dataset.id,j=J.find(j=>j.id==id);
+  r.onclick=e=>{if(e.metaKey)sel.has(id)?sel.delete(id):sel.add(id);else sel=new Set([id]);draw()};
+  r.oncontextmenu=e=>{e.preventDefault();if(!sel.has(id))sel=new Set([id]);draw();menu(j,e.clientX,e.clientY)}});
+}
+$('list').ondblclick=()=>detail(J.find(j=>sel.has(j.id)));
+function menu(j,x,y){const m={running:['Pause'],paused:['Resume'],hold:['Confirm rights'],error:['Try again'],done:['Open','Show in Finder']}[j.s];
+ $('menu').innerHTML=m.map(t=>`<button role="menuitem">${t}</button>`).join('')+`<hr><button role="menuitem" id="mD">Details</button><button role="menuitem">Copy link</button><hr><button role="menuitem">${j.s=='done'?'Clear from list':'Remove'}</button><hr><button role="menuitem">Pause all</button><button role="menuitem">Resume all</button>`;
+ $('menu').hidden=false;$('menu').style.left=Math.min(x,innerWidth-200)+'px';$('menu').style.top=Math.min(y,innerHeight-$('menu').offsetHeight-6)+'px';$('mD').onclick=()=>detail(j)}
+addEventListener('click',()=>$('menu').hidden=true);
+function detail(j){$('dT').textContent=j.t;$('detail').className=j.s;
+ const sizes=['675 MB','675 MB'];
+ $('dF').innerHTML=[['Status',{running:'Downloading',paused:'Paused',hold:'Needs OK',done:'Finished',error:'The site didn’t answer'}[j.s]],['Downloaded',j.p?`${j.p}% of ${j.z}`:j.z],['Speed',j.v],['Time left',j.l],['Save in','/Users/you/Downloads'],['Link','https://example.org/'+encodeURI(j.t)]].filter(f=>f[1]).map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+ $('dB').outerHTML=bar(j).replace('class="bar"','class="bar" id="dB"');$('dB').hidden=!j.g;
+ const g=j.g||[];$('dL').hidden=g.length<2;$('dL').innerHTML='<table><thead><tr><th style="width:110px">Connection</th><th>Downloaded</th><th>State</th></tr></thead><tbody>'+g.map(([,w],i)=>`<tr><td>${i+1}</td><td class="num">${Math.round(w*g.length*100)}%</td><td class="num">Receiving</td></tr>`).join('')+'</tbody></table>';
+ $('dP').hidden=!['running','paused'].includes(j.s);$('dP').textContent=j.s=='paused'?'Resume':'Pause';$('detail').showModal()}
+document.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>$(b.dataset.d+'_').showModal());
+$('next').onclick=()=>{$('add_').close();$('check_').showModal()};$('ok').onchange=e=>$('go').disabled=!e.target.checked;$('q').oninput=draw;
+$('pl').innerHTML=['Welcome and course outline','Reading a paper','Sampling and bias','Working with noisy data','Designing an experiment','Writing it up','Questions and answers'].map((t,i)=>`<li><label><input type="checkbox" ${i<5?'checked':''}><span class="path">${t}</span><span class="quiet">${12+i*3}:0${i}</span></label></li>`).join('');
+$('days').innerHTML=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<button type="button" aria-pressed="true">${d}</button>`).join('');
+$('tabs').innerHTML=['General','Schedule','Chrome','Video tool'].map((t,i)=>`<button type="button" role="tab" aria-selected="${!i}">${t}</button>`).join('');
+[...$('tabs').children].forEach((b,i)=>b.onclick=()=>{[...$('tabs').children].forEach((x,k)=>x.setAttribute('aria-selected',k==i));document.querySelectorAll('.pane').forEach((p,k)=>p.hidden=k!=i)});
+draw();
+// #detail, #menu, #check, #play, #many, #add, #set, #set1 open that state for screenshots.
+const h=location.hash.slice(1);if(h=='detail')detail(J[1]);else if(h=='menu')menu(J[1],420,120);else if(h=='set1'){$('set_').showModal();$('tabs').children[1].click()}else if(h)$(h+'_').showModal();
 </script></html>
